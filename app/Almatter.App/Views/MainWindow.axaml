@@ -453,6 +453,15 @@
              keeps equal gaps to both edges of the sidebar. -->
         <Style Selector="ItemsControl.section-list">
             <Setter Property="Margin" Value="12,0,12,0" />
+            <!-- An ItemsControl clips to its own bounds, which cut the selected
+                 row's shadow off at both sides (the rows are as wide as the list). -->
+            <Setter Property="ClipToBounds" Value="False" />
+        </Style>
+        <Style Selector="ItemsControl.section-list /template/ ItemsPresenter">
+            <Setter Property="ClipToBounds" Value="False" />
+        </Style>
+        <Style Selector="ItemsControl.section-list /template/ Border">
+            <Setter Property="ClipToBounds" Value="False" />
         </Style>
 
         <!-- Invisible until pointed at, then a soft accent line — the same

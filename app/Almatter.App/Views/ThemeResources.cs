@@ -114,12 +114,12 @@ internal static class ThemeResources
         // small labels such as the date card lift barely off their rule.
         // Small or still areas, so cheap to draw on the CPU.
         resources["ComposerShadow"] = !shadows ? default
-            : BoxShadows.Parse(theme.IsDark ? "0 1 2 0 #59000000, 0 6 18 -4 #8C000000" : "0 1 2 0 #14101114, 0 6 16 -4 #2E101114");
+            : BoxShadows.Parse(theme.IsDark ? "0 0 2 0 #59000000, 0 0 18 0 #8C000000" : "0 0 2 0 #14101114, 0 0 16 0 #2E101114");
         // The selected sidebar row: the composer's shape, but darker and
         // tighter, since on a row 30 px high the composer's soft spread
         // barely showed.
         resources["SelectedRowShadow"] = !shadows ? default
-            : BoxShadows.Parse(theme.IsDark ? "0 1 3 0 #80000000, 0 4 12 -2 #B3000000" : "0 1 3 0 #29101114, 0 4 12 -2 #47101114");
+            : BoxShadows.Parse(theme.IsDark ? "0 0 2 0 #8C000000, 0 0 12 1 #B3000000" : "0 0 2 0 #33101114, 0 0 12 1 #52101114");
         resources["RaisedShadow"] = !shadows ? default
             : BoxShadows.Parse(theme.IsDark ? "0 1 3 0 #66000000" : "0 1 3 0 #1F101114");
         resources["RowRadiusValue"] = new CornerRadius(theme.RowRadius);
