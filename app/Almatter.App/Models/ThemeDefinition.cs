@@ -352,6 +352,28 @@ public sealed record ThemeDefinition
     public static ThemeDefinition FromPalette(NamedPalette p)
     {
         var basis = p.IsDark ? Dark : Light;
+        var hover = Mix(p.Panel, p.SurfaceHover, 0.5);
+        var card = p.IsDark ? Mix(p.Window, p.Text, 0.05) : Mix(p.Window, "#FFFFFF", 0.6);
+
+        // A palette with its own selected row goes through the sidebar
+        // override, with every other sidebar colour left as it would be
+        // without it, so only the selection changes.
+        SidebarColors? sidebar = p is { SelectedRow: { } row, SelectedInk: { } ink }
+            ? new SidebarColors
+            {
+                Bg = p.Panel,
+                Rail = card,
+                Hover = hover,
+                Divider = p.Outline,
+                TextPrimary = p.Text,
+                TextSecondary = p.Secondary,
+                TextTertiary = p.Dim,
+                AccentSoft = row,
+                AccentInk = ink,
+                IsDark = p.IsDark,
+            }
+            : null;
+
         return new ThemeDefinition
         {
             Name = p.Name,
@@ -359,13 +381,13 @@ public sealed record ThemeDefinition
             BgApp = p.Window,
             BgPanel = p.Panel,
             BgRail = p.Surface,
-            BgHover = Mix(p.Panel, p.SurfaceHover, 0.5),
+            BgHover = hover,
             Divider = p.Outline,
             DividerStrong = p.SurfaceActive,
             TextPrimary = p.Text,
             TextSecondary = p.Secondary,
             TextTertiary = p.Dim,
-            CardBg = p.IsDark ? Mix(p.Window, p.Text, 0.05) : Mix(p.Window, "#FFFFFF", 0.6),
+            CardBg = card,
             AccentHex = p.Accent,
             OnAccentHex = p.OnAccent,
             DangerHex = p.Danger,
@@ -382,6 +404,7 @@ public sealed record ThemeDefinition
             SurfaceRadius = basis.SurfaceRadius,
             GroundTopHex = p.GroundTop,
             GroundBottomHex = p.GroundBottom,
+            Sidebar = sidebar,
         };
     }
 

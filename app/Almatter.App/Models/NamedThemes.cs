@@ -41,6 +41,15 @@ public sealed record NamedPalette
     /// </summary>
     public string? GroundTop { get; init; }
     public string? GroundBottom { get; init; }
+
+    /// <summary>
+    /// The selected sidebar row's tint and its text, for a palette that wants
+    /// its own rather than the ones ColorTokens derives from the accent. Both
+    /// or neither. Only the sidebar takes them: the accent tint elsewhere
+    /// (reactions, file icons) stays derived.
+    /// </summary>
+    public string? SelectedRow { get; init; }
+    public string? SelectedInk { get; init; }
 }
 
 /// <summary>
@@ -52,7 +61,7 @@ public sealed record NamedPalette
 /// read from a JSON file at startup, so there is no file to parse and
 /// nothing a user's disk can feed in.
 ///
-/// The others (the gradient pair Aube and Crépuscule, Cardamome, Crème)
+/// The others (the gradient pair Aube and Crépuscule, Escale, Cardamome, Crème)
 /// were designed for Almatter, from scratch, and are under the app's own
 /// licence. Salon, Almatter's own as well, follows the light/dark mode and
 /// so lives in ThemeDefinition rather than here; the settings panel lists
@@ -99,6 +108,25 @@ public static class NamedThemes
             Window = "#1b1d19", Panel = "#20231e", Surface = "#282b25", SurfaceHover = "#2f332c", SurfaceActive = "#393e35",
             Outline = "#363a32", Text = "#e4e6dc", Secondary = "#a9ad9f", Dim = "#7d8174",
             Accent = "#a3c27f", OnAccent = "#1b1d19", Danger = "#e5735f", Warning = "#d9b55a", Online = "#7fc29b",
+        },
+        // Sailor Blue #0F445C for the sidebar, a deeper navy for the
+        // conversation, tangerine #FF8449 for the accent. The tangerine is
+        // only 4,3:1 on Sailor Blue itself, which is why the conversation is
+        // darker: 5,8:1 there, 5,0:1 on cards and in the composer. White on
+        // the tangerine is 2,4:1, so badges and the send button carry the
+        // navy instead (5,8:1).
+        // On the conversation: text 12,1:1, secondary 8,4:1, dim 6,4:1.
+        // On the sidebar: text 9,0:1, secondary 6,3:1, dim 4,8:1. The
+        // selected row sinks to a dark navy with light tangerine text, 6,4:1;
+        // the derived tint would have been a greyish blue, lighter than the
+        // sidebar.
+        new()
+        {
+            Id = AppNamedTheme.Escale, Name = "Escale", IsDark = true,
+            Window = "#0a2f40", Panel = "#0f445c", Surface = "#0d3a4f", SurfaceHover = "#195c7a", SurfaceActive = "#1f5a75",
+            Outline = "#17485f", Text = "#e8eff2", Secondary = "#bacbd3", Dim = "#9ab3be",
+            Accent = "#ff8449", OnAccent = "#0a2f40", Danger = "#ff7a85", Warning = "#e3b341", Online = "#5fc48a",
+            SelectedRow = "#0a3347", SelectedInk = "#ff9a66",
         },
         // Text 13,4:1, secondary 5,7:1, dim 3,5:1, accent 5,1:1.
         new()

@@ -51,8 +51,8 @@ fraction of that, and to stay usable on older machines.
   only ones that make a sound, unless you ask for a sound on every message — an unread badge on the taskbar icon, a title bar that
   follows the theme.
 - **Appearance** — light and dark themes (or follow Windows), six accent colours, a
-  reduced-contrast mode, seven named colour themes (Aube and Crépuscule on a gradient, Salon in
-  slate greys, light or dark, Nord, Cardamome, Crème, Graphite with a dark sidebar), message text size set to the half point, a choice
+  reduced-contrast mode, eight named colour themes (Aube and Crépuscule on a gradient, Salon in
+  slate greys, light or dark, Nord, Escale in navy and tangerine, Cardamome, Crème, Graphite with a dark sidebar), message text size set to the half point, a choice
   between the official client's Open Sans, Lato and the system UI font, and between the
   system's emoji and Twemoji, and six tints for the app icon. A "new" line marks where the unread messages start, and
   messages that mention you stand out. The settings open in a window of their own.
@@ -283,8 +283,8 @@ rester utilisable sur des machines anciennes.
   réactions) marquées 🔔 et seules à faire du bruit, sauf si vous demandez un son pour tous les messages —, pastille de non-lus sur l'icône de
   la barre des tâches, barre de titre assortie au thème.
 - **Apparence** — thèmes clair et sombre (ou celui de Windows), six couleurs
-  d'accentuation, mode contraste réduit, sept thèmes de couleurs (Aube et Crépuscule en
-  dégradé, Salon en gris ardoise, clair ou sombre, Nord, Cardamome, Crème, Graphite à colonne sombre), taille du texte des
+  d'accentuation, mode contraste réduit, huit thèmes de couleurs (Aube et Crépuscule en
+  dégradé, Salon en gris ardoise, clair ou sombre, Nord, Escale en bleu marine et mandarine, Cardamome, Crème, Graphite à colonne sombre), taille du texte des
   messages réglable au demi-point, choix entre Open Sans (la police du client officiel),
   Lato et la police système, entre les émojis du système et Twemoji, et six teintes pour l'icône de l'application. Une ligne
   « nouveau » marque le début des messages non lus, et les messages qui vous mentionnent

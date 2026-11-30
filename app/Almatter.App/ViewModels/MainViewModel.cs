@@ -872,6 +872,7 @@ public partial class MainViewModel : ViewModelBase
         AppNamedTheme.Salon,
         AppNamedTheme.Graphite,
         AppNamedTheme.Nord,
+        AppNamedTheme.Escale,
         AppNamedTheme.Cardamome,
         AppNamedTheme.Creme,
     ];

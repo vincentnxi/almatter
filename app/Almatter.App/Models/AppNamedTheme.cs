@@ -39,4 +39,7 @@ public enum AppNamedTheme
     /// Not in <see cref="NamedThemes.All"/> either: see ThemeDefinition.Graphite.
     /// </summary>
     Graphite = 15,
+
+    /// <summary>Navy blues with a tangerine accent. A fixed palette, in <see cref="NamedThemes.All"/>.</summary>
+    Escale = 16,
 }
