@@ -401,14 +401,14 @@
             <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
         </Style>
 
-        <!-- The selected channel or DM lifts off the sidebar like a sheet of
-             paper, under every theme (none in performance mode, where the
+        <!-- The selected channel or DM has a crisp edge, like the thickness
+             of a card, under every theme (none in performance mode, where the
              shadow resource is empty). -->
         <Style Selector="Border.sidebar-row-fill.selected">
             <Setter Property="BoxShadow" Value="{DynamicResource SelectedRowShadow}" />
         </Style>
-        <!-- The shadow falls outside the row; without these the row cut it
-             off at its own edge and only the rounded corners let it show. -->
+        <!-- The edge's outline sits one pixel outside the row; without these
+             the row cut it off at its own edge. -->
         <Style Selector="Button.sidebar-row">
             <Setter Property="ClipToBounds" Value="False" />
         </Style>

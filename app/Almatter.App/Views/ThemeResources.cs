@@ -115,11 +115,8 @@ internal static class ThemeResources
         // Small or still areas, so cheap to draw on the CPU.
         resources["ComposerShadow"] = !shadows ? default
             : BoxShadows.Parse(theme.IsDark ? "0 0 2 0 #59000000, 0 0 18 0 #8C000000" : "0 0 2 0 #14101114, 0 0 16 0 #2E101114");
-        // The selected sidebar row: the composer's shape, but darker and
-        // tighter, since on a row 30 px high the composer's soft spread
-        // barely showed.
         resources["SelectedRowShadow"] = !shadows ? default
-            : BoxShadows.Parse(theme.IsDark ? "0 0 2 0 #8C000000, 0 0 12 1 #B3000000" : "0 0 2 0 #33101114, 0 0 12 1 #52101114");
+            : BoxShadows.Parse(SelectedRowEdge(theme, ((ISolidColorBrush)ColorTokens.SidebarAccentSoft).Color));
         resources["RaisedShadow"] = !shadows ? default
             : BoxShadows.Parse(theme.IsDark ? "0 1 3 0 #66000000" : "0 1 3 0 #1F101114");
         resources["RowRadiusValue"] = new CornerRadius(theme.RowRadius);
@@ -174,6 +171,43 @@ internal static class ThemeResources
     }
 
     /// <summary>The resources a theme with its own sidebar colours overrides inside the sidebar.</summary>
+    /// <summary>
+    /// The selected sidebar row's edge: a one-pixel outline and a one-pixel
+    /// line along the top, like the thickness of a card. No blur on purpose:
+    /// a blurred halo spilled onto the neighbouring rows, was cut by the
+    /// hover fill of the row below and read as a smudge.
+    ///
+    /// The top line follows where the light comes from. A row lighter than
+    /// the sidebar stands out of it and catches light on its top edge (Papier,
+    /// Graphite, the dark palettes); a row darker than the sidebar is sunk into
+    /// it and its top edge is in shade (Almatter and Salon in light mode,
+    /// Escale), where a light catch drew a bright band inside the row. The
+    /// outline follows the sidebar's own shade, not the theme's: Graphite is
+    /// a light theme with a dark sidebar.
+    /// </summary>
+    internal static string SelectedRowEdge(ThemeDefinition theme, Color row)
+    {
+        var sidebarIsDark = theme.Sidebar?.IsDark ?? theme.IsDark;
+        // Over a gradient the sidebar is a veil, roughly BgPanel; a
+        // see-through row is judged by what it shows over that.
+        var ground = Color.Parse(theme.Sidebar?.Bg ?? theme.BgPanel);
+        var alpha = row.A / 255.0;
+        var seen = Luminance(row) * alpha + Luminance(ground) * (1 - alpha);
+        var raised = seen > Luminance(ground);
+
+        var outline = sidebarIsDark ? "0 0 0 1 #4D000000" : raised ? "0 0 0 1 #1A101114" : "0 0 0 1 #14101114";
+        var top = (raised, sidebarIsDark) switch
+        {
+            (true, true) => "inset 0 1 0 0 #14FFFFFF",
+            (true, false) => "inset 0 1 0 0 #CCFFFFFF",
+            (false, true) => "inset 0 1 0 0 #40000000",
+            (false, false) => "inset 0 1 0 0 #14101114",
+        };
+        return outline + ", " + top;
+    }
+
+    private static double Luminance(Color c) => 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B;
+
     private static readonly string[] SidebarResourceKeys =
     [
         "TextPrimaryBrush", "TextSecondaryBrush", "TextTertiaryBrush", "CardBgBrush",
