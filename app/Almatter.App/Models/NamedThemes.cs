@@ -134,15 +134,16 @@ public static class NamedThemes
         // On the conversation: text 13,8:1, secondary 6,9:1, dim 4,7:1,
         // accent 5,1:1. On the sidebar: text 10,7:1, secondary 5,4:1, dim
         // 3,6:1 (Crème's was 3,3:1 there). Paper on the accent (badges,
-        // send button) 5,5:1. The selected row is a terracotta wash with a
-        // deeper terracotta for its text, 5,2:1.
+        // send button) 5,5:1. The selected row lifts to the conversation's
+        // paper with the name kept in ink, 13,8:1: no terracotta there, the
+        // user preferred it plain (links, badges and counts keep the accent).
         new()
         {
             Id = AppNamedTheme.Mineral, Name = "Minéral", IsDark = false,
             Window = "#f3f1ec", Panel = "#dad6cd", Surface = "#ece9e3", SurfaceHover = "#cdc8be", SurfaceActive = "#c1bdb5",
             Outline = "#cfcac1", Text = "#252420", Secondary = "#54524e", Dim = "#6d6c67",
             Accent = "#9e4f33", OnAccent = "#faf9f6", Danger = "#a8382b", Warning = "#a86a00", Online = "#3d7a4c",
-            SelectedRow = "#e8d9ce", SelectedInk = "#8a4329",
+            SelectedRow = "#f3f1ec", SelectedInk = "#252420",
         },
     ];
 
