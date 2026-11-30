@@ -116,7 +116,7 @@
                 </Button.ContextFlyout>
                 <StackPanel ToolTip.Tip="{Binding OriginalNameTip}">
                     <Border Height="2" Margin="8,0" CornerRadius="1" Background="{DynamicResource AccentBrush}" IsVisible="{Binding ShowDropIndicatorAbove}" />
-                    <Border Background="{Binding RowBackground}"
+                    <Border Classes="sidebar-row-fill" Classes.selected="{Binding IsSelected}" Background="{Binding RowBackground}"
                             CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,7">
                         <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                             <Path Grid.Column="0" IsVisible="{Binding !IsPrivate}" Data="M9 4l-1 16M16 4l-1 16M4 9h16M3 15h16"
@@ -167,7 +167,7 @@
                 </Button.ContextFlyout>
                 <StackPanel ToolTip.Tip="{Binding OriginalNameTip}">
                     <Border Height="2" Margin="8,0" CornerRadius="1" Background="{DynamicResource AccentBrush}" IsVisible="{Binding ShowDropIndicatorAbove}" />
-                    <Border Background="{Binding RowBackground}"
+                    <Border Classes="sidebar-row-fill" Classes.selected="{Binding IsSelected}" Background="{Binding RowBackground}"
                             CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,6">
                         <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                             <Grid Grid.Column="0" Width="22" Height="22" Margin="0,0,8,0">
@@ -399,6 +399,13 @@
              paints on top, so a selected row keeps its accent tint. -->
         <Style Selector="Button.sidebar-row:pointerover">
             <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
+        </Style>
+
+        <!-- The selected channel or DM lifts off the sidebar with the
+             composer's paper shadow, under every theme (none in
+             performance mode, where ComposerShadow is empty). -->
+        <Style Selector="Border.sidebar-row-fill.selected">
+            <Setter Property="BoxShadow" Value="{DynamicResource ComposerShadow}" />
         </Style>
 
         <!-- "Afficher la suite" / "Réduire" under a long message: a pill
