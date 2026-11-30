@@ -40,16 +40,16 @@ internal static class SettingsStore
         // garbage is pulled back between the picker's bounds.
         settings.MessageFontSize = AppSettings.ClampMessageFontSize(settings.MessageFontSize);
 
-        // Crème (10) was replaced by Minéral, its calmer successor: whoever
+        // Crème (10) was replaced by Papier, its calmer successor: whoever
         // had picked it gets the new one rather than being dropped back to
         // Almatter's own palette.
         if ((int)settings.NamedTheme == RetiredCreme)
         {
-            settings.NamedTheme = AppNamedTheme.Mineral;
+            settings.NamedTheme = AppNamedTheme.Papier;
         }
     }
 
-    /// <summary>The number Crème was saved under, before Minéral replaced it.</summary>
+    /// <summary>The number Crème was saved under, before Papier replaced it.</summary>
     internal const int RetiredCreme = 10;
 
     public static void Save(AppSettings settings)

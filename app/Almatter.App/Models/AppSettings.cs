@@ -114,7 +114,7 @@ public sealed partial class AppSettings : ObservableObject
     public partial AppIconTint AppIconTint { get; set; } = AppIconTint.Blue;
 
     /// <summary>
-    /// A named theme (Nord, Minéral…), or None for Almatter's own palette.
+    /// A named theme (Nord, Papier…), or None for Almatter's own palette.
     /// While one is chosen it decides what ThemeMode, Accent and
     /// ReducedContrast normally do. Those three keep their saved values all
     /// the same, so going back to None brings the user's own look back as

@@ -874,7 +874,7 @@ public partial class MainViewModel : ViewModelBase
         AppNamedTheme.Nord,
         AppNamedTheme.Escale,
         AppNamedTheme.Cardamome,
-        AppNamedTheme.Mineral,
+        AppNamedTheme.Papier,
     ];
 
     /// <summary>Whether the theme menu under the THÈME heading is dropped down.</summary>
@@ -882,7 +882,7 @@ public partial class MainViewModel : ViewModelBase
     public partial bool IsThemeMenuOpen { get; set; }
 
     /// <summary>
-    /// A fixed-palette theme is in force (Nord, Minéral…). Checked against
+    /// A fixed-palette theme is in force (Nord, Papier…). Checked against
     /// the catalogue rather than just "not None": a saved number this version
     /// doesn't know (a removed theme, say) draws Almatter's own palette, so
     /// it must not hide the appearance settings.

@@ -8,18 +8,18 @@ namespace Almatter.App.Tests;
 public class NamedThemeTests
 {
     [Fact]
-    public void ASavedCremeBecomesMineral()
+    public void ASavedCremeBecomesPapier()
     {
         var settings = new AppSettings { NamedTheme = (AppNamedTheme)SettingsStore.RetiredCreme };
         SettingsStore.Upgrade(settings);
-        Assert.Equal(AppNamedTheme.Mineral, settings.NamedTheme);
+        Assert.Equal(AppNamedTheme.Papier, settings.NamedTheme);
     }
 
     [Theory]
     [InlineData(AppNamedTheme.None)]
     [InlineData(AppNamedTheme.Nord)]
     [InlineData(AppNamedTheme.Graphite)]
-    [InlineData(AppNamedTheme.Mineral)]
+    [InlineData(AppNamedTheme.Papier)]
     public void OtherThemesAreLeftAlone(AppNamedTheme theme)
     {
         var settings = new AppSettings { NamedTheme = theme };
@@ -28,14 +28,14 @@ public class NamedThemeTests
     }
 
     [Fact]
-    public void MineralIsOnOfferAndCremeIsNot()
+    public void PapierIsOnOfferAndCremeIsNot()
     {
-        Assert.NotNull(NamedThemes.Find(AppNamedTheme.Mineral));
+        Assert.NotNull(NamedThemes.Find(AppNamedTheme.Papier));
         Assert.Null(NamedThemes.Find((AppNamedTheme)SettingsStore.RetiredCreme));
     }
 
     // Almatter's readability floor: 4,5:1 for text, accent included, on the
-    // surfaces where each colour is drawn. Minéral is the one theme whose
+    // surfaces where each colour is drawn. Papier is the one theme whose
     // sidebar is much darker than its conversation, so both are checked.
     [Theory]
     [InlineData("Text", "Window")]
@@ -47,9 +47,9 @@ public class NamedThemeTests
     [InlineData("OnAccent", "Accent")]
     [InlineData("Danger", "Window")]
     [InlineData("SelectedInk", "SelectedRow")]
-    public void MineralTextIsReadable(string fore, string back)
+    public void PapierTextIsReadable(string fore, string back)
     {
-        var p = NamedThemes.Find(AppNamedTheme.Mineral)!;
+        var p = NamedThemes.Find(AppNamedTheme.Papier)!;
         Assert.True(Contrast(Pick(p, fore), Pick(p, back)) >= 4.5, $"{fore} on {back}");
     }
 

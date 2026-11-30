@@ -61,7 +61,7 @@ public sealed record NamedPalette
 /// read from a JSON file at startup, so there is no file to parse and
 /// nothing a user's disk can feed in.
 ///
-/// The others (the gradient pair Aube and Crépuscule, Escale, Cardamome, Minéral)
+/// The others (the gradient pair Aube and Crépuscule, Escale, Cardamome, Papier)
 /// were designed for Almatter, from scratch, and are under the app's own
 /// licence. Salon, Almatter's own as well, follows the light/dark mode and
 /// so lives in ThemeDefinition rather than here; the settings panel lists
@@ -139,7 +139,7 @@ public static class NamedThemes
         // user preferred it plain (links, badges and counts keep the accent).
         new()
         {
-            Id = AppNamedTheme.Mineral, Name = "Minéral", IsDark = false,
+            Id = AppNamedTheme.Papier, Name = "Papier", IsDark = false,
             Window = "#f3f1ec", Panel = "#dad6cd", Surface = "#ece9e3", SurfaceHover = "#cdc8be", SurfaceActive = "#c1bdb5",
             Outline = "#cfcac1", Text = "#252420", Secondary = "#54524e", Dim = "#6d6c67",
             Accent = "#9e4f33", OnAccent = "#faf9f6", Danger = "#a8382b", Warning = "#a86a00", Online = "#3d7a4c",
