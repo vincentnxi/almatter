@@ -23,6 +23,9 @@
                     <SolidColorBrush x:Key="MenuFlyoutItemForegroundDisabled" Color="#5C000000" />
                     <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#0F000000" />
                     <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#0A000000" />
+                    <SolidColorBrush x:Key="ToolTipBackground" Color="#F9F9F9" />
+                    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#24000000" />
+                    <SolidColorBrush x:Key="ToolTipForeground" Color="#E4000000" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#2C2C2C" />
@@ -33,6 +36,9 @@
                     <SolidColorBrush x:Key="MenuFlyoutItemForegroundDisabled" Color="#5DFFFFFF" />
                     <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#0FFFFFFF" />
                     <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#0AFFFFFF" />
+                    <SolidColorBrush x:Key="ToolTipBackground" Color="#2C2C2C" />
+                    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#1FFFFFFF" />
+                    <SolidColorBrush x:Key="ToolTipForeground" Color="#FFFFFF" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <Thickness x:Key="MenuFlyoutScrollerMargin">0,2</Thickness>
@@ -64,6 +70,20 @@
             <Setter Property="CornerRadius" Value="4" />
             <Setter Property="Margin" Value="4,2" />
             <Setter Property="Padding" Value="11,7,11,8" />
+        </Style>
+
+        <!-- Hover tips (reactions, links, buttons) in the same system look as
+             the menus, a size up from Fluent's 12 px. No fade-in: while the
+             tip's opacity ramps up its text is drawn in a layer without
+             sharp anti-aliasing, so it showed blurred before snapping clear. -->
+        <Style Selector="ToolTip">
+            <Setter Property="Transitions" Value="{x:Null}" />
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,6,10,7" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontFamily" Value="{OnPlatform Default='$Default', Windows='Segoe UI Variable Text, Segoe UI', x:TypeArguments=FontFamily}" />
         </Style>
     </Application.Styles>
 </Application>
