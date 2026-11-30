@@ -1069,6 +1069,17 @@ public partial class MainViewModel : ViewModelBase
                 // window resources, AppFontFamily among them.
                 ThemeResourcesChanged?.Invoke(this, EventArgs.Empty);
             }
+            else if (e.PropertyName == nameof(AppSettings.ShowOriginalNameTips))
+            {
+                foreach (var channel in Channels.Concat(FavoriteChannels))
+                {
+                    channel.ShowOriginalNameTip = Settings.ShowOriginalNameTips;
+                }
+                foreach (var dm in DirectMessages.Concat(FavoriteDirectMessages))
+                {
+                    dm.ShowOriginalNameTip = Settings.ShowOriginalNameTips;
+                }
+            }
             else if (e.PropertyName == nameof(AppSettings.PerformanceMode))
             {
                 // The shadows are window resources too.
@@ -5237,6 +5248,9 @@ public partial class MainViewModel : ViewModelBase
     private void TogglePerformanceMode() => Settings.PerformanceMode = !Settings.PerformanceMode;
 
     [RelayCommand]
+    private void ToggleOriginalNameTips() => Settings.ShowOriginalNameTips = !Settings.ShowOriginalNameTips;
+
+    [RelayCommand]
     private void ToggleReducedContrast() => Settings.ReducedContrast = !Settings.ReducedContrast;
 
     [RelayCommand]
@@ -5941,6 +5955,7 @@ public partial class MainViewModel : ViewModelBase
                 Id = c.Id,
                 Name = AliasOr(c.Id, c.DisplayName),
                 OriginalName = c.DisplayName,
+                ShowOriginalNameTip = Settings.ShowOriginalNameTips,
                 Kind = c.IsPrivate ? ChannelKind.Private : ChannelKind.Public,
                 IsSelected = c.Id == selectedChannelId,
                 IsFavorite = isFavorite,
@@ -6578,6 +6593,7 @@ public partial class MainViewModel : ViewModelBase
                     Id = c.Id,
                     DisplayName = AliasOr(c.Id, displayName),
                     OriginalName = displayName,
+                    ShowOriginalNameTip = Settings.ShowOriginalNameTips,
                     Initials = "",
                     AvatarHex = AvatarColorFor(c.Id),
                     Presence = PresenceStatus.Offline,
@@ -6611,6 +6627,7 @@ public partial class MainViewModel : ViewModelBase
                 Id = c.Id,
                 DisplayName = AliasOr(c.Id, otherDisplayName),
                 OriginalName = otherDisplayName,
+                ShowOriginalNameTip = Settings.ShowOriginalNameTips,
                 Initials = user?.Initials ?? "?",
                 AvatarHex = AvatarColorFor(otherId),
                 OtherUserId = otherId,

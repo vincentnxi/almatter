@@ -188,6 +188,19 @@ public sealed partial class AppSettings : ObservableObject
     partial void OnPerformanceModeChanged(bool value) => OnPropertyChanged(nameof(PerformanceModeCheckBrush));
 
     /// <summary>
+    /// Hovering a channel or conversation the user renamed shows the name it
+    /// really has on the server. Off by default: the little panel popped up
+    /// on every pass of the pointer over the sidebar.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool ShowOriginalNameTips { get; set; }
+
+    [JsonIgnore]
+    public IBrush OriginalNameTipsCheckBrush => ShowOriginalNameTips ? ColorTokens.Accent : Brushes.Transparent;
+
+    partial void OnShowOriginalNameTipsChanged(bool value) => OnPropertyChanged(nameof(OriginalNameTipsCheckBrush));
+
+    /// <summary>
     /// Every notification makes a sound, not only the ones aimed at this
     /// user (see DesktopNotification.IsPersonal). Those keep their 🔔 either
     /// way, so they still stand out. Off by default: in a busy team a sound

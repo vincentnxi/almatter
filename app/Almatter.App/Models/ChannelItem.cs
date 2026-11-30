@@ -25,8 +25,13 @@ public sealed partial class ChannelItem : ObservableObject, IChannelListItem
     public string ShownName => Name;
     public bool HasAlias => Name != OriginalName;
 
-    /// <summary>Hovering a renamed channel tells you what it's really called; an ordinary one needs no tooltip.</summary>
-    public string? OriginalNameTip => HasAlias ? Loc.S.OriginalNameLabel + OriginalName : null;
+    /// <summary>Mirrors AppSettings.ShowOriginalNameTips; set on creation and when the setting changes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OriginalNameTip))]
+    public partial bool ShowOriginalNameTip { get; set; }
+
+    /// <summary>Hovering a renamed channel tells you what it's really called (when the option is on); an ordinary one needs no tooltip.</summary>
+    public string? OriginalNameTip => ShowOriginalNameTip && HasAlias ? Loc.S.OriginalNameLabel + OriginalName : null;
 
     public void RefreshLanguage() => OnPropertyChanged(nameof(OriginalNameTip));
 

@@ -16,7 +16,12 @@ public sealed partial class DirectMessageItem : ObservableObject, IChannelListIt
 
     public string ShownName => DisplayName;
     public bool HasAlias => DisplayName != OriginalName;
-    public string? OriginalNameTip => HasAlias ? Loc.S.OriginalNameLabel + OriginalName : null;
+    /// <summary>Mirrors AppSettings.ShowOriginalNameTips; set on creation and when the setting changes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OriginalNameTip))]
+    public partial bool ShowOriginalNameTip { get; set; }
+
+    public string? OriginalNameTip => ShowOriginalNameTip && HasAlias ? Loc.S.OriginalNameLabel + OriginalName : null;
 
     public void RefreshLanguage() => OnPropertyChanged(nameof(OriginalNameTip));
     public required string Initials { get; init; }

@@ -246,6 +246,8 @@ public sealed partial class Strings
     public required string LinkPreviewsHint { get; init; }
     public required string PerformanceMode { get; init; }
     public required string PerformanceModeHint { get; init; }
+    public required string OriginalNameTips { get; init; }
+    public required string OriginalNameTipsHint { get; init; }
     public required string SettingsAccount { get; init; }
     public required string LogOut { get; init; }
 

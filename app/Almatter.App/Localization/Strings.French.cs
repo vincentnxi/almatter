@@ -210,6 +210,8 @@ public sealed partial class Strings
         LinkPreviewsHint = "Affiche le titre et l'image de la page sous les messages qui contiennent un lien.",
         PerformanceMode = "Mode performances",
         PerformanceModeHint = "Supprime les ombres et les animations pour alléger l'affichage sur les ordinateurs modestes.",
+        OriginalNameTips = "Nom d'origine au survol",
+        OriginalNameTipsHint = "Quand vous avez renommé un canal ou une conversation, son vrai nom s'affiche au survol.",
         SettingsAccount = "Compte",
         LogOut = "Se déconnecter",
         CheckForUpdates = "Vérifier les nouvelles versions",

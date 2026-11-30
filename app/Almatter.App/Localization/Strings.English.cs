@@ -208,6 +208,8 @@ public sealed partial class Strings
         LinkPreviewsHint = "Shows the page's title and picture under messages that contain a link.",
         PerformanceMode = "Performance mode",
         PerformanceModeHint = "Turns off shadows and animations to lighten drawing on modest computers.",
+        OriginalNameTips = "Original name on hover",
+        OriginalNameTipsHint = "When you have renamed a channel or conversation, its real name shows on hover.",
         SettingsAccount = "Account",
         LogOut = "Sign out",
         CheckForUpdates = "Check for new versions",
