@@ -14,6 +14,8 @@
 
 #define AppName "Almatter"
 #define AppExeName "Almatter.exe"
+; Must match NotificationIdentity.AppUserModelId (Release) in the app.
+#define AppUserModelId "Almatter.Desktop"
 
 #ifndef AppVersion
   #define AppVersion GetVersionNumbersString(AddBackslash(SourcePath) + "publish\" + AppExeName)
@@ -90,9 +92,16 @@ Source: "..\app\Almatter.App\Assets\almatter-logo.ico"; DestDir: "{app}"; DestNa
 
 [Icons]
 ; Pointed at almatter-icon.ico rather than at the executable, whose built-in
-; icon can't change once installed.
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\almatter-icon.ico"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\almatter-icon.ico"; Tasks: desktopicon
+; icon can't change once installed. The AppUserModelID is the one the app
+; takes at startup (Services/NotificationIdentity.cs): without it on the
+; shortcut, a pinned Almatter and its open window would be two taskbar buttons.
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\almatter-icon.ico"; AppUserModelID: "{#AppUserModelId}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\almatter-icon.ico"; AppUserModelID: "{#AppUserModelId}"; Tasks: desktopicon
+
+[Registry]
+; Name shown on notifications. The app adds the logo in the chosen tint
+; (IconUri) at startup; the whole key goes with the uninstall.
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\{#AppUserModelId}"; ValueType: string; ValueName: "DisplayName"; ValueData: "{#AppName}"; Flags: uninsdeletekey
 
 [UninstallDelete]
 ; Left behind only if Almatter was stopped halfway through rewriting the icon.

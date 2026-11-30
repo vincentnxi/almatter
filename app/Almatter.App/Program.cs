@@ -25,6 +25,10 @@ sealed class Program
             return;
         }
 
+        // Before the first window, which would otherwise keep the old
+        // taskbar grouping. Gives notifications Almatter's own name and logo.
+        NotificationIdentity.Claim();
+
         try
         {
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);

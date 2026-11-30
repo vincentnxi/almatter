@@ -187,11 +187,13 @@ public partial class MainWindow : Window
             // from it (Opened), and all of them again on every change.
             Icon = AppIcon.ForWindows(vm.Settings.AppIconTint);
             _shortcutIconPath = AppIcon.SyncShortcutIcon(vm.Settings.AppIconTint);
+            NotificationIdentity.Sync(vm.Settings.AppIconTint);
             vm.AppIconTintChanged += (_, _) =>
             {
                 AppIcon.ApplyToOpenWindows(vm.Settings.AppIconTint);
                 _shortcutIconPath = AppIcon.SyncShortcutIcon(vm.Settings.AppIconTint);
                 _notifier?.SetIcon(_shortcutIconPath);
+                NotificationIdentity.Sync(vm.Settings.AppIconTint);
             };
 
             ApplyThemeResources(vm);
