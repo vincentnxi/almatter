@@ -401,11 +401,19 @@
             <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
         </Style>
 
-        <!-- The selected channel or DM lifts off the sidebar with the
-             composer's paper shadow, under every theme (none in
-             performance mode, where ComposerShadow is empty). -->
+        <!-- The selected channel or DM lifts off the sidebar like a sheet of
+             paper, under every theme (none in performance mode, where the
+             shadow resource is empty). -->
         <Style Selector="Border.sidebar-row-fill.selected">
-            <Setter Property="BoxShadow" Value="{DynamicResource ComposerShadow}" />
+            <Setter Property="BoxShadow" Value="{DynamicResource SelectedRowShadow}" />
+        </Style>
+        <!-- The shadow falls outside the row; without these the row cut it
+             off at its own edge and only the rounded corners let it show. -->
+        <Style Selector="Button.sidebar-row">
+            <Setter Property="ClipToBounds" Value="False" />
+        </Style>
+        <Style Selector="Button.sidebar-row /template/ ContentPresenter">
+            <Setter Property="ClipToBounds" Value="False" />
         </Style>
 
         <!-- "Afficher la suite" / "Réduire" under a long message: a pill
