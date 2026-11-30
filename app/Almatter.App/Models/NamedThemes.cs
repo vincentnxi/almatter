@@ -61,7 +61,7 @@ public sealed record NamedPalette
 /// read from a JSON file at startup, so there is no file to parse and
 /// nothing a user's disk can feed in.
 ///
-/// The others (the gradient pair Aube and Crépuscule, Escale, Cardamome, Crème)
+/// The others (the gradient pair Aube and Crépuscule, Escale, Cardamome, Minéral)
 /// were designed for Almatter, from scratch, and are under the app's own
 /// licence. Salon, Almatter's own as well, follows the light/dark mode and
 /// so lives in ThemeDefinition rather than here; the settings panel lists
@@ -128,13 +128,21 @@ public static class NamedThemes
             Accent = "#ff8449", OnAccent = "#0a2f40", Danger = "#ff7a85", Warning = "#e3b341", Online = "#5fc48a",
             SelectedRow = "#0a3347", SelectedInk = "#ff9a66",
         },
-        // Text 13,4:1, secondary 5,7:1, dim 3,5:1, accent 5,1:1.
+        // A paper grey #F3F1EC for the conversation beside a darker stone
+        // #DAD6CD for the sidebar, both barely warm, with a muted terracotta
+        // accent. Replaced Crème, which was the same idea but more orange.
+        // On the conversation: text 13,8:1, secondary 6,9:1, dim 4,7:1,
+        // accent 5,1:1. On the sidebar: text 10,7:1, secondary 5,4:1, dim
+        // 3,6:1 (Crème's was 3,3:1 there). Paper on the accent (badges,
+        // send button) 5,5:1. The selected row is a terracotta wash with a
+        // deeper terracotta for its text, 5,2:1.
         new()
         {
-            Id = AppNamedTheme.Creme, Name = "Crème", IsDark = false,
-            Window = "#f7f1ea", Panel = "#efe6dc", Surface = "#e8ddd1", SurfaceHover = "#e2d6c9", SurfaceActive = "#d3c5b6",
-            Outline = "#ddd0c2", Text = "#2e2520", Secondary = "#6b5d53", Dim = "#8c7d72",
-            Accent = "#9a5428", OnAccent = "#fffaf4", Danger = "#b8392b", Warning = "#a86a00", Online = "#3d8a4f",
+            Id = AppNamedTheme.Mineral, Name = "Minéral", IsDark = false,
+            Window = "#f3f1ec", Panel = "#dad6cd", Surface = "#ece9e3", SurfaceHover = "#cdc8be", SurfaceActive = "#c1bdb5",
+            Outline = "#cfcac1", Text = "#252420", Secondary = "#54524e", Dim = "#6d6c67",
+            Accent = "#9e4f33", OnAccent = "#faf9f6", Danger = "#a8382b", Warning = "#a86a00", Online = "#3d7a4c",
+            SelectedRow = "#e8d9ce", SelectedInk = "#8a4329",
         },
     ];
 

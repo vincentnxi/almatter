@@ -20,9 +20,10 @@ public enum AppNamedTheme
     // Removed 2026-11-25, numbers never to be reused: Catppuccin = 1, CatppuccinLatte = 2,
     // RosePine = 4, RosePineMoon = 5, RosePineDawn = 6, TokyoNight = 7,
     // Expresso = 8, Ark = 13.
+    // Replaced 2026-11-30: Creme = 10, by Mineral. SettingsStore turns a
+    // saved 10 into Mineral, so the number stays retired all the same.
     Nord = 3,
     Cardamome = 9,
-    Creme = 10,
     Crepuscule = 11,
     Aube = 12,
 
@@ -42,4 +43,10 @@ public enum AppNamedTheme
 
     /// <summary>Navy blues with a tangerine accent. A fixed palette, in <see cref="NamedThemes.All"/>.</summary>
     Escale = 16,
+
+    /// <summary>
+    /// Warm paper and stone greys with a terracotta accent. A fixed light
+    /// palette, in <see cref="NamedThemes.All"/>. Took Crème's place.
+    /// </summary>
+    Mineral = 17,
 }

@@ -21,10 +21,7 @@ internal static class SettingsStore
             var loaded = JsonSerializer.Deserialize(json, StorageJsonContext.Default.AppSettings);
             if (loaded is not null)
             {
-                // The size is free now, so old saved values (13, 14,5, 16,5…)
-                // are kept as they are; only out-of-range or hand-edited
-                // garbage is pulled back between the picker's bounds.
-                loaded.MessageFontSize = AppSettings.ClampMessageFontSize(loaded.MessageFontSize);
+                Upgrade(loaded);
                 return loaded;
             }
         }
@@ -34,6 +31,26 @@ internal static class SettingsStore
         }
         return new AppSettings();
     }
+
+    /// <summary>Brings values saved by an older version, or edited by hand, in line with this one.</summary>
+    internal static void Upgrade(AppSettings settings)
+    {
+        // The size is free now, so old saved values (13, 14,5, 16,5…)
+        // are kept as they are; only out-of-range or hand-edited
+        // garbage is pulled back between the picker's bounds.
+        settings.MessageFontSize = AppSettings.ClampMessageFontSize(settings.MessageFontSize);
+
+        // Crème (10) was replaced by Minéral, its calmer successor: whoever
+        // had picked it gets the new one rather than being dropped back to
+        // Almatter's own palette.
+        if ((int)settings.NamedTheme == RetiredCreme)
+        {
+            settings.NamedTheme = AppNamedTheme.Mineral;
+        }
+    }
+
+    /// <summary>The number Crème was saved under, before Minéral replaced it.</summary>
+    internal const int RetiredCreme = 10;
 
     public static void Save(AppSettings settings)
     {
