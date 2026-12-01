@@ -22,7 +22,7 @@ desktop app is an Electron wrapper that routinely uses 500–600 MB of memory; A
 aims to do the everyday work — reading, writing, threads, search, notifications — in a
 fraction of that, and to stay usable on older machines.
 
-> **Status: early pre-release (0.24.0).** It is used daily, but expect rough edges.
+> **Status: early pre-release (0.25.0).** It is used daily, but expect rough edges.
 > The interface is available **in English and French**, switchable in the settings.
 
 ## Features
@@ -37,7 +37,7 @@ fraction of that, and to stay usable on older machines.
   messages, a channel's member list, its header and bookmarks, and a panel listing the
   files shared in it.
 - **Attachments** — attach files, drag them onto the window, or paste images and files
-  straight into the composer. Pasting from a web page keeps its links, and so does copying message text.
+  straight into the composer. Pasting from a web page keeps its links, and so does copying message text. A selection runs across all the paragraphs, lists and code of a message, word by word after a double click.
 - **Pictures** — a message's pictures can be folded away, GIFs play on a click (one at a
   time), and a picture whose address is in the text (such as a Giphy GIF) shows under it.
 - **Link previews**, each one foldable, with a setting to turn them all off.
@@ -250,7 +250,7 @@ de mémoire. Almatter vise à assurer l'usage quotidien — lire, écrire, suivr
 chercher, recevoir les notifications — pour une fraction de cette consommation, et à
 rester utilisable sur des machines anciennes.
 
-> **État : préversion (0.24.0).** Utilisé au quotidien, mais tout n'est pas encore poli.
+> **État : préversion (0.25.0).** Utilisé au quotidien, mais tout n'est pas encore poli.
 > L'interface est disponible **en français et en anglais**, au choix dans les réglages.
 
 ## Fonctionnalités
@@ -268,7 +268,7 @@ rester utilisable sur des machines anciennes.
   d'un canal, son en-tête et ses signets, et un panneau des fichiers qui y ont été
   partagés.
 - **Pièces jointes** — joindre des fichiers, les glisser sur la fenêtre, ou coller
-  directement images et fichiers dans la zone de saisie. Un texte collé depuis une page web garde ses liens, de même qu'un texte copié depuis un message.
+  directement images et fichiers dans la zone de saisie. Un texte collé depuis une page web garde ses liens, de même qu'un texte copié depuis un message. Une sélection traverse tous les paragraphes, listes et blocs de code d'un message, mot par mot après un double-clic.
 - **Images** — les images d'un message peuvent être repliées, les GIF s'animent d'un clic
   (un seul à la fois), et une image dont l'adresse figure dans le texte (un GIF Giphy,
   par exemple) s'affiche en dessous.
