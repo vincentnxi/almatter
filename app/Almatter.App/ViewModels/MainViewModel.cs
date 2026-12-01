@@ -1330,24 +1330,24 @@ public partial class MainViewModel : ViewModelBase
                     {
                         CrashLogger.Write("mentions", $"drained {mentions.Count} mention(s): {string.Join(", ", mentions.Select(m => $"{m.PostId}@{m.ChannelId}"))}, activeChannel={_activeChannelId}, inForeground={WindowIsInForeground}");
                     }
+                    // Read once per tick: the status picker writes it on the
+                    // UI thread, and one tick should not mix two answers.
+                    var myStatus = MyStatus;
+                    if (myStatus == PresenceStatus.DoNotDisturb && mentions.Count + reactions.Count > 0)
+                    {
+                        CrashLogger.Write("mentions", $"do not disturb: {mentions.Count} mention(s) and {reactions.Count} reaction(s) not shown");
+                    }
                     foreach (var mention in mentions)
                     {
-                        // Already reading that channel — no need to interrupt.
-                        // "Reading" means the channel is selected *and* the
-                        // window is in front of the user: the selection alone
-                        // survives minimising, losing focus and even a restart,
-                        // and silently swallowed every message arriving in the
-                        // channel the app happened to be left on.
-                        // Muted — the whole point is no notification for it.
                         var isAlreadyReading = mention.ChannelId == _activeChannelId && WindowIsInForeground;
                         var isMuted = _loadedChannels.FirstOrDefault(c => c.Id == mention.ChannelId)?.IsMuted ?? false;
-                        if (!isAlreadyReading && !isMuted)
+                        if (ShouldNotify(isAlreadyReading, isMuted, myStatus))
                         {
                             await RaiseMentionNotificationAsync(mention);
                         }
                     }
 
-                    // Same two exemptions, for the same reasons: a reaction
+                    // Same exemptions, for the same reasons: a reaction
                     // landing in the channel already on screen shows up under
                     // the message on its own, and a muted channel stays quiet
                     // whatever happens in it.
@@ -1355,7 +1355,7 @@ public partial class MainViewModel : ViewModelBase
                     {
                         var isAlreadyReading = reaction.ChannelId == _activeChannelId && WindowIsInForeground;
                         var isMuted = _loadedChannels.FirstOrDefault(c => c.Id == reaction.ChannelId)?.IsMuted ?? false;
-                        if (!isAlreadyReading && !isMuted)
+                        if (ShouldNotify(isAlreadyReading, isMuted, myStatus))
                         {
                             await RaiseReactionNotificationAsync(reaction);
                         }
@@ -1682,6 +1682,21 @@ public partial class MainViewModel : ViewModelBase
         _pollingCts = null;
         _pollingStarted = false;
     }
+
+    /// <summary>
+    /// Whether a mention or reaction gets a desktop notification (and its
+    /// sound). Not when the user is already reading that channel — the
+    /// channel selected *and* the window in front: the selection alone
+    /// survives minimising, losing focus and even a restart, and silently
+    /// swallowed every message arriving in the channel the app happened to be
+    /// left on. Not in a muted channel — the whole point is no notification
+    /// for it. And not while the user's status is "do not disturb", as in the
+    /// official client: the message is still there, counted as unread and on
+    /// the taskbar badge, but nothing pops up or rings. Dropped, not held
+    /// back: ending "do not disturb" doesn't replay a burst of old ones.
+    /// </summary>
+    internal static bool ShouldNotify(bool isAlreadyReading, bool isMuted, PresenceStatus myStatus) =>
+        !isAlreadyReading && !isMuted && myStatus != PresenceStatus.DoNotDisturb;
 
     /// <summary>Resolves an author/channel name for a queued mention and raises NotificationReceived for MainWindow to actually show.</summary>
     private async Task RaiseMentionNotificationAsync(MentionEventDto mention)
