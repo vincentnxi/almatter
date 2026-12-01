@@ -22,7 +22,7 @@ desktop app is an Electron wrapper that routinely uses 500–600 MB of memory; A
 aims to do the everyday work — reading, writing, threads, search, notifications — in a
 fraction of that, and to stay usable on older machines.
 
-> **Status: early pre-release (0.23.0).** It is used daily, but expect rough edges.
+> **Status: early pre-release (0.24.0).** It is used daily, but expect rough edges.
 > The interface is available **in English and French**, switchable in the settings.
 
 ## Features
@@ -48,7 +48,7 @@ fraction of that, and to stay usable on older machines.
 - **Windows integration** — notifications from the notification area (a message, or a
   reaction someone put on one of yours) — the ones meant for you (mentions, private
   messages, replies in your threads, links to your messages, reactions) marked 🔔 and the
-  only ones that make a sound, unless you ask for a sound on every message — an unread badge on the taskbar icon, a title bar that
+  only ones that make a sound, unless you ask for a sound on every message, and no notification at all while your status is "do not disturb" — an unread badge on the taskbar icon, a title bar that
   follows the theme.
 - **Appearance** — light and dark themes (or follow Windows), six accent colours, a
   reduced-contrast mode, eight named colour themes (Aube and Crépuscule on a gradient, Salon in
@@ -250,7 +250,7 @@ de mémoire. Almatter vise à assurer l'usage quotidien — lire, écrire, suivr
 chercher, recevoir les notifications — pour une fraction de cette consommation, et à
 rester utilisable sur des machines anciennes.
 
-> **État : préversion (0.23.0).** Utilisé au quotidien, mais tout n'est pas encore poli.
+> **État : préversion (0.24.0).** Utilisé au quotidien, mais tout n'est pas encore poli.
 > L'interface est disponible **en français et en anglais**, au choix dans les réglages.
 
 ## Fonctionnalités
@@ -280,7 +280,7 @@ rester utilisable sur des machines anciennes.
 - **Intégration à Windows** — notifications depuis la zone de notification (un message,
   ou une réaction que quelqu'un a mise sur l'un des vôtres) — celles qui vous sont
   destinées (mentions, messages privés, réponses dans vos fils, liens vers vos messages,
-  réactions) marquées 🔔 et seules à faire du bruit, sauf si vous demandez un son pour tous les messages —, pastille de non-lus sur l'icône de
+  réactions) marquées 🔔 et seules à faire du bruit, sauf si vous demandez un son pour tous les messages, et aucune quand votre statut est « Ne pas déranger » —, pastille de non-lus sur l'icône de
   la barre des tâches, barre de titre assortie au thème.
 - **Apparence** — thèmes clair et sombre (ou celui de Windows), six couleurs
   d'accentuation, mode contraste réduit, huit thèmes de couleurs (Aube et Crépuscule en
