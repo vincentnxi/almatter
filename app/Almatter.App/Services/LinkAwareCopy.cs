@@ -29,6 +29,17 @@ internal static class LinkAwareCopy
     /// </summary>
     internal static (string Text, string Html)? Build(IReadOnlyList<MessageTextSegment> segments, int start, int end)
     {
+        var (text, html, hasLink) = Extract(segments, start, end);
+        return hasLink ? (text, html) : null;
+    }
+
+    /// <summary>
+    /// The same part of a block as plain text and HTML, whether or not it
+    /// holds a link — for a selection spanning several blocks, whose pieces
+    /// are joined before deciding (see MessageSelection).
+    /// </summary>
+    internal static (string Text, string Html, bool HasLink) Extract(IReadOnlyList<MessageTextSegment> segments, int start, int end)
+    {
         if (end < start)
         {
             (start, end) = (end, start);
@@ -67,7 +78,7 @@ internal static class LinkAwareCopy
             }
         }
 
-        return hasLink ? (text.ToString(), html.ToString()) : null;
+        return (text.ToString(), html.ToString(), hasLink);
     }
 
     /// <summary>Only ordinary web and mail addresses become anchors; anything else (javascript:, file:…) is copied as its text.</summary>

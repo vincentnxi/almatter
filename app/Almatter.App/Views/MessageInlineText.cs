@@ -117,6 +117,12 @@ public sealed class MessageInlineText : SelectableTextBlock
     /// </summary>
     private async void OnCopyingToClipboard(object? sender, RoutedEventArgs e)
     {
+        // A selection running on into the message's other blocks is copied
+        // whole by MessageSelection, further up.
+        if (MessageSelection.IsSpanning(this))
+        {
+            return;
+        }
         if (Segments is not { } segments
             || LinkAwareCopy.Build(segments, SelectionStart, SelectionEnd) is not { } copied
             || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)

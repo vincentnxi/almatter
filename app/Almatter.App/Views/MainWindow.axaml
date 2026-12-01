@@ -257,7 +257,7 @@
                 <Panel>
                     <views:CollapsibleMessageBody x:Name="Body" IsExpanded="{Binding IsBodyExpanded}">
                         <!-- Their templates are in Window.DataTemplates. -->
-                        <ItemsControl ItemsSource="{Binding Blocks}" />
+                        <ItemsControl ItemsSource="{Binding Blocks}" views:MessageSelection.SpansBlocks="True" />
                     </views:CollapsibleMessageBody>
                     <Grid ColumnDefinitions="*,Auto,*" VerticalAlignment="Bottom" IsVisible="{Binding #Body.ShowsExpand}">
                         <Border Grid.Column="0" Height="1" VerticalAlignment="Center" Background="{DynamicResource DividerStrongBrush}" />
