@@ -51,6 +51,25 @@ public class MessageSelectionTests
         Assert.False(hasLink);
     }
 
+    [Theory]
+    [InlineData("le compte rendu", 3, 9)]   // start of "compte" -> its end
+    [InlineData("le compte rendu", 6, 9)]   // middle of "compte" -> its end
+    [InlineData("le compte rendu", 9, 9)]   // on the space -> stays
+    [InlineData("le compte rendu", 10, 15)] // start of "rendu" -> its end
+    [InlineData("vu, merci", 2, 3)]         // on the comma -> takes it
+    [InlineData("fin", 3, 3)]               // at the end -> stays
+    public void WordEnd_moves_to_the_end_of_the_word(string text, int position, int expected) =>
+        Assert.Equal(expected, MessageSelection.WordEnd(text, position));
+
+    [Theory]
+    [InlineData("le compte rendu", 8, 3)]  // middle of "compte" -> its start
+    [InlineData("le compte rendu", 3, 3)]  // at its start -> stays
+    [InlineData("le compte rendu", 15, 10)] // end of "rendu" -> its start
+    [InlineData("vu, merci", 3, 2)]         // after the comma -> takes it
+    [InlineData("début", 0, 0)]
+    public void WordStart_moves_to_the_start_of_the_word(string text, int position, int expected) =>
+        Assert.Equal(expected, MessageSelection.WordStart(text, position));
+
     [Fact]
     public void One_link_anywhere_makes_the_copy_carry_html() =>
         Assert.True(MessageSelection.Join(

@@ -62,6 +62,11 @@ public static class MessageSelection
         public List<SelectableTextBlock> Blocks = [];
         public (int Block, int Position)? Anchor;
         public (int Block, int Position) Focus;
+        /// <summary>After a double click: the end of the word it picked (Anchor holds its start), and the drag goes word by word.</summary>
+        public int? AnchorWordEnd;
+        /// <summary>The range as drawn and copied — Anchor and Focus moved to word edges when going word by word.</summary>
+        public (int Block, int Position) DrawnAnchor;
+        public (int Block, int Position) DrawnFocus;
         public bool IsSpanning;
     }
 
@@ -106,6 +111,7 @@ public static class MessageSelection
     private static void Forget(State state)
     {
         state.Anchor = null;
+        state.AnchorWordEnd = null;
         state.IsSpanning = false;
         state.Blocks = [];
     }
@@ -144,15 +150,18 @@ public static class MessageSelection
         state.Blocks = FindBlocks(body);
 
         var index = pressed is null ? -1 : state.Blocks.IndexOf(pressed);
-        // A double or triple click selects a word or the block, as before.
-        if (index < 0 || e.ClickCount != 1)
+        // A triple click selects the block, as before, and drags no further.
+        if (index < 0 || e.ClickCount > 2)
         {
             state.Anchor = null;
             return;
         }
-        // The block's own handler ran first and put its caret at the press.
-        state.Anchor = (index, pressed!.SelectionStart);
+        // The block's own handler ran first: a single click put its caret at
+        // the press, a double click selected the word there.
+        var start = Math.Min(pressed!.SelectionStart, pressed.SelectionEnd);
+        state.Anchor = (index, start);
         state.Focus = state.Anchor.Value;
+        state.AnchorWordEnd = e.ClickCount == 2 ? Math.Max(pressed.SelectionStart, pressed.SelectionEnd) : null;
     }
 
     private static void OnMoved(ItemsControl body, State state, PointerEventArgs e)
@@ -228,15 +237,72 @@ public static class MessageSelection
         {
             return;
         }
-        state.IsSpanning = anchor.Block != state.Focus.Block;
+        var focus = state.Focus;
+        state.IsSpanning = anchor.Block != focus.Block;
+
+        if (state.AnchorWordEnd is { } wordEnd)
+        {
+            // The double-clicked word stays whole, and the far end lands on a
+            // word's edge: its end going down, its start going up. Worked out
+            // here even inside the double-clicked block: the block's own word
+            // dragging starts from a selection this may have changed since.
+            var text = BlockText(state.Blocks[focus.Block]);
+            var forward = focus.Block != anchor.Block ? focus.Block > anchor.Block : focus.Position >= anchor.Position;
+            focus = forward
+                ? (focus.Block, Math.Max(WordEnd(text, focus.Position), focus.Block == anchor.Block ? wordEnd : 0))
+                : (focus.Block, WordStart(text, focus.Position));
+            anchor = (anchor.Block, forward ? anchor.Position : wordEnd);
+        }
+
+        state.DrawnAnchor = anchor;
+        state.DrawnFocus = focus;
         for (var i = 0; i < state.Blocks.Count; i++)
         {
             var block = state.Blocks[i];
-            var share = ShareOf(i, BlockText(block).Length, anchor, state.Focus);
+            var share = ShareOf(i, BlockText(block).Length, anchor, focus);
             var (start, end) = share ?? (0, 0);
             block.SetCurrentValue(SelectableTextBlock.SelectionStartProperty, start);
             block.SetCurrentValue(SelectableTextBlock.SelectionEndProperty, end);
         }
+    }
+
+    /// <summary>Letters, digits and the underscore make up a word; anything else ends one.</summary>
+    private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c == '_';
+
+    /// <summary>
+    /// Where the word at a position ends — past it, when the position is in
+    /// or at the start of one. On a space it stays put; on a mark (a comma, a
+    /// bracket) it takes that one character.
+    /// </summary>
+    internal static int WordEnd(string text, int position)
+    {
+        position = Math.Clamp(position, 0, text.Length);
+        var end = position;
+        while (end < text.Length && IsWordChar(text[end]))
+        {
+            end++;
+        }
+        if (end == position && end < text.Length && !char.IsWhiteSpace(text[end]))
+        {
+            end++;
+        }
+        return end;
+    }
+
+    /// <summary>Where the word at a position starts — the mirror of WordEnd.</summary>
+    internal static int WordStart(string text, int position)
+    {
+        position = Math.Clamp(position, 0, text.Length);
+        var start = position;
+        while (start > 0 && IsWordChar(text[start - 1]))
+        {
+            start--;
+        }
+        if (start == position && start > 0 && !char.IsWhiteSpace(text[start - 1]))
+        {
+            start--;
+        }
+        return start;
     }
 
     private static void ClearAll(State state)
@@ -296,6 +362,7 @@ public static class MessageSelection
             }
             e.Handled = true;
             var last = state.Blocks.Count - 1;
+            state.AnchorWordEnd = null;
             state.Anchor = (0, 0);
             state.Focus = (last, BlockText(state.Blocks[last]).Length);
             Apply(state);
@@ -329,17 +396,19 @@ public static class MessageSelection
 
     private static async void CopySpan(ItemsControl body, State state)
     {
-        if (state.Anchor is not { } anchor || TopLevel.GetTopLevel(body)?.Clipboard is not { } clipboard)
+        if (state.Anchor is null || TopLevel.GetTopLevel(body)?.Clipboard is not { } clipboard)
         {
             return;
         }
+        var anchor = state.DrawnAnchor;
+        var focus = state.DrawnFocus;
 
         var pieces = new List<Piece>();
         for (var i = 0; i < state.Blocks.Count; i++)
         {
             var block = state.Blocks[i];
             var whole = BlockText(block);
-            if (ShareOf(i, whole.Length, anchor, state.Focus) is not { } share)
+            if (ShareOf(i, whole.Length, anchor, focus) is not { } share)
             {
                 continue;
             }
