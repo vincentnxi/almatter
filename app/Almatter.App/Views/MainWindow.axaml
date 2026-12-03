@@ -1621,7 +1621,9 @@
                              TextWrapping="Wrap"
                              Padding="14,10,6,10" AcceptsReturn="True" MinHeight="20"
                              VerticalAlignment="Center" VerticalContentAlignment="Center" />
-                    <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto" Margin="0,5,6,5" VerticalAlignment="Bottom">
+                    <!-- Top and bottom margins set in code (ComposerButtonsAlignment):
+                         centred on one line of text at any text size. -->
+                    <Grid x:Name="ComposerButtons" Grid.Column="1" ColumnDefinitions="Auto,*,Auto" Margin="0,5,6,5" VerticalAlignment="Bottom">
                         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2">
                             <Button Classes="row-button" Width="28" Height="28" ToolTip.Tip="{Binding T.AttachFile, Source={x:Static loc:Loc.Instance}}"
                                     Command="{Binding AttachFileCommand}">
@@ -2041,7 +2043,7 @@
                                  FontSize="{Binding Settings.MessageFontSize}"
                                  TextWrapping="Wrap"
                                  AcceptsReturn="True" />
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Left" Margin="6,0,0,0"
+                        <StackPanel x:Name="ThreadComposerButtons" Grid.Column="1" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Left" Margin="6,0,0,0"
                                     VerticalAlignment="Bottom">
                             <Button Classes="row-button" Width="24" Height="24" ToolTip.Tip="{Binding T.AttachFile, Source={x:Static loc:Loc.Instance}}"
                                     Command="{Binding AttachThreadFileCommand}">

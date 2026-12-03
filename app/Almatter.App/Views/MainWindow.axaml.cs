@@ -429,6 +429,8 @@ public partial class MainWindow : Window
         // TextBox already marked it handled by the time it would fire.
         ComposerFormattingToolbar.Target = ComposerBox;
         ThreadFormattingToolbar.Target = ThreadComposerBox;
+        ComposerButtonsAlignment.Attach(ComposerBox, ComposerButtons);
+        ComposerButtonsAlignment.Attach(ThreadComposerBox, ThreadComposerButtons);
         ComposerBox.AddHandler(KeyDownEvent, OnComposerKeyDown, RoutingStrategies.Tunnel);
         ThreadComposerBox.AddHandler(KeyDownEvent, OnThreadComposerKeyDown, RoutingStrategies.Tunnel);
         SearchBox.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
