@@ -899,11 +899,11 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     public bool ShowModeAndContrast => !IsNamedThemeActive;
 
-    /// <summary>Graphite is the theme: light whatever the mode, it follows the contrast only, with its one accent.</summary>
+    /// <summary>Graphite is the theme: like Salon, it follows the mode and the contrast, with its one accent.</summary>
     public bool IsGraphiteThemeActive => Settings.NamedTheme == AppNamedTheme.Graphite;
 
-    /// <summary>The light/dark choice, inside the block above: Graphite keeps the contrast setting but not this.</summary>
-    public bool ShowMode => ShowModeAndContrast && !IsGraphiteThemeActive;
+    /// <summary>The light/dark choice, inside the block above. Every theme that shows the contrast setting uses this one too.</summary>
+    public bool ShowMode => ShowModeAndContrast;
 
     /// <summary>The usual accent swatches: only under Almatter's own palette.</summary>
     public bool ShowAccentOptions => !IsNamedThemeActive && !IsSalonThemeActive && !IsGraphiteThemeActive;

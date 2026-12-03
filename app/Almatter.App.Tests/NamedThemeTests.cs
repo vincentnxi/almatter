@@ -53,6 +53,49 @@ public class NamedThemeTests
         Assert.True(Contrast(Pick(p, fore), Pick(p, back)) >= 4.5, $"{fore} on {back}");
     }
 
+    [Theory]
+    [InlineData(AppThemeMode.Light, false)]
+    [InlineData(AppThemeMode.Dark, true)]
+    public void GraphiteFollowsTheMode(AppThemeMode mode, bool expectDark)
+    {
+        var theme = ThemeDefinition.Resolve(mode, systemPrefersDark: !expectDark, named: AppNamedTheme.Graphite);
+        Assert.Equal(expectDark, theme.IsDark);
+        Assert.Equal("#BC3F3A", theme.AccentHex);
+    }
+
+    // Dark Graphite, with and without reduced contrast: every text colour on
+    // every ground it is drawn on, the sidebar's included.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DarkGraphiteTextIsReadable(bool reducedContrast)
+    {
+        var t = ThemeDefinition.Resolve(AppThemeMode.Dark, true, reducedContrast, named: AppNamedTheme.Graphite);
+        var s = t.Sidebar!;
+        (string Fore, string Back, string What)[] pairs =
+        [
+            (t.TextPrimary, t.BgApp, "text"),
+            (t.TextSecondary, t.BgApp, "secondary"),
+            (t.TextTertiary, t.BgApp, "tertiary"),
+            (t.TextTertiary, t.BgRail, "tertiary in the composer"),
+            (t.AccentDeepHex!, t.BgApp, "red text"),
+            (t.AccentDeepHex!, t.CardBg, "red text on a card"),
+            (t.DangerHex, t.BgApp, "danger"),
+            (t.OnAccentHex, t.AccentHex, "on the red"),
+            (s.TextPrimary, s.Bg, "sidebar text"),
+            (s.TextSecondary, s.Bg, "sidebar secondary"),
+            (s.TextTertiary, s.Bg, "sidebar tertiary"),
+            (s.TextTertiary, s.Rail, "search placeholder"),
+            (s.TextTertiary, s.Hover, "tertiary on a hovered row"),
+            (t.AccentDeepHex!, s.Bg, "red text on the sidebar"),
+            (s.AccentInk, s.AccentSoft, "selected row"),
+        ];
+        foreach (var (fore, back, what) in pairs)
+        {
+            Assert.True(Contrast(fore, back) >= 4.5, $"{what}: {Contrast(fore, back):0.00}:1");
+        }
+    }
+
     private static string Pick(NamedPalette p, string name) => name switch
     {
         "Text" => p.Text,

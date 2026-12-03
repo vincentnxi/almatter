@@ -21,6 +21,7 @@ public class SelectedRowEdgeTests
     // (Graphite) gets the dark sidebar's faint catch, not the bright one.
     [InlineData(AppThemeMode.Light, AppNamedTheme.Papier, LightCatch)]
     [InlineData(AppThemeMode.Light, AppNamedTheme.Graphite, FaintCatch)]
+    [InlineData(AppThemeMode.Dark, AppNamedTheme.Graphite, FaintCatch)]
     [InlineData(AppThemeMode.Dark, AppNamedTheme.None, FaintCatch)]
     [InlineData(AppThemeMode.Dark, AppNamedTheme.Aube, FaintCatch)]
     public void TopEdgeFollowsTheLight(AppThemeMode mode, AppNamedTheme named, string expectedTop)

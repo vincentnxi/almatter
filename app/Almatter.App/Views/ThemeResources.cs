@@ -57,7 +57,6 @@ internal static class ThemeResources
             // their two looks: they stay system-styled on purpose (App.axaml).
             app.RequestedThemeVariant = NamedThemes.Find(settings.NamedTheme) is { } named
                 ? (named.IsDark ? ThemeVariant.Dark : ThemeVariant.Light)
-                : settings.NamedTheme == AppNamedTheme.Graphite ? ThemeVariant.Light
                 : settings.ThemeMode switch
                 {
                     AppThemeMode.Light => ThemeVariant.Light,

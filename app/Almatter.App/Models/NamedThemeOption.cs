@@ -24,11 +24,10 @@ public sealed partial class NamedThemeOption : ObservableObject
         _ => "Almatter",
     };
 
-    // "Light or dark": Salon follows the mode.
+    // "Light or dark": Salon and Graphite follow the mode.
     public string Tag => Palette is not null
         ? Palette.IsDark ? Loc.S.ThemeDark : Loc.S.ThemeLight
-        : Theme == AppNamedTheme.Salon ? Loc.S.ThemeFollowsModeTag
-        : Theme == AppNamedTheme.Graphite ? Loc.S.ThemeLight
+        : Theme is AppNamedTheme.Salon or AppNamedTheme.Graphite ? Loc.S.ThemeFollowsModeTag
         : Loc.S.ThemeAlmatterTag;
 
     [ObservableProperty]
@@ -65,8 +64,12 @@ public sealed partial class NamedThemeOption : ObservableObject
         else
         {
             GroundDot = ColorTokens.Solid(almatterPalette.BgApp);
-            // Graphite's middle dot is its dark sidebar, the half that sets it apart.
-            TextDot = ColorTokens.Solid(almatterPalette.Sidebar?.Bg ?? almatterPalette.TextPrimary);
+            // Light Graphite's middle dot is its dark sidebar, the half that
+            // sets it apart. A sidebar on the same side as the conversation
+            // (dark Graphite) would barely show, so the text colour it is.
+            TextDot = ColorTokens.Solid(almatterPalette.Sidebar is { } side && side.IsDark != almatterPalette.IsDark
+                ? side.Bg
+                : almatterPalette.TextPrimary);
             AccentDot = ColorTokens.Solid(almatterPalette.AccentHex);
         }
         OnPropertyChanged(nameof(RowBackground));

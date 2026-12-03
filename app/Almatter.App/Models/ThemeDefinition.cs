@@ -230,11 +230,11 @@ public sealed record ThemeDefinition
     };
 
     /// <summary>
-    /// Graphite: a very light grey conversation beside a near-black graphite
-    /// sidebar, with a muted brick red for the accent. The sidebar has its
-    /// own text colours (<see cref="Sidebar"/>). Light by nature, so it
-    /// ignores the mode; it follows the contrast setting, which takes the
-    /// conversation down to about #EDEDEE.
+    /// Graphite, light: a very light grey conversation beside a near-black
+    /// graphite sidebar, with a muted brick red for the accent. The sidebar
+    /// has its own text colours (<see cref="Sidebar"/>). Used in light mode
+    /// (<see cref="GraphiteDark"/> in dark mode); it follows the contrast
+    /// setting, which takes the conversation down to about #EDEDEE.
     ///
     /// Measured (normal / reduced contrast). Conversation: text 15,4 / 8,9:1,
     /// secondary 7,3 / 6,9:1, tertiary 5,3 / 5,0:1 (4,8 / 4,6:1 in the
@@ -286,6 +286,63 @@ public sealed record ThemeDefinition
     };
 
     /// <summary>
+    /// Graphite, dark ("Fusain" in the mockup): neutral near-black greys,
+    /// the sidebar a step lighter than the conversation, the same brick red.
+    /// The red stays as it is wherever it is a fill (badges, Send button),
+    /// white on it 5,4:1; as text it takes a lighter shade (AccentDeepHex).
+    /// The sidebar shares the conversation's text colours; it only goes
+    /// through <see cref="Sidebar"/> for the mockup's redder selected row.
+    ///
+    /// Measured on the conversation: text 14,1:1, secondary 7,5:1, tertiary
+    /// 6,2:1, red text 5,4:1, danger 5,2:1. On the sidebar: text 12,8:1,
+    /// secondary 6,8:1, tertiary 5,6:1 (4,8:1 on the search field), red text
+    /// 4,9:1, selected row 7,1:1.
+    /// </summary>
+    public static readonly ThemeDefinition GraphiteDark = new()
+    {
+        Name = "Graphite",
+        IsDark = true,
+        BgApp = "#18191B",
+        BgPanel = "#212225",
+        BgRail = "#202124",
+        BgHover = "#2A2B2F",
+        Divider = "#2A2C30",
+        DividerStrong = "#383A3F",
+        TextPrimary = "#E6E6E8",
+        TextSecondary = "#A6A9AF",
+        TextTertiary = "#96999F",
+        CardBg = "#202124",
+        AccentHex = "#BC3F3A",
+        OnAccentHex = "#FFFFFF",
+        AccentDeepHex = "#CF7571",
+        DangerHex = "#EF5A50",
+        DangerSoftHex = Mix("#18191B", "#EF5A50", 0.12),
+        DangerBorderHex = Mix("#18191B", "#EF5A50", 0.32),
+        ScrimHex = "#B318191B",
+        PopoverShadow = Dark.PopoverShadow,
+        CardShadow = Dark.CardShadow,
+        PresenceOnlineHex = "#3FB950",
+        PresenceAwayHex = "#D9A521",
+        PresenceDndHex = "#EF5A50",
+        PresenceOfflineHex = "#6E7178",
+        RowRadius = 6,
+        SurfaceRadius = 10,
+        Sidebar = new SidebarColors
+        {
+            Bg = "#212225",
+            Rail = "#2C2D31",
+            Hover = "#2A2B2F",
+            Divider = "#2A2C30",
+            TextPrimary = "#E6E6E8",
+            TextSecondary = "#A6A9AF",
+            TextTertiary = "#96999F",
+            AccentSoft = "#492A2A",
+            AccentInk = "#E6B6B4",
+            IsDark = true,
+        },
+    };
+
+    /// <summary>
     /// Resolves the user's preferences to an actual palette. System defers
     /// to whatever Windows currently reports. The accent is laid over the
     /// palette last: only its hue is the user's choice, the shade comes from
@@ -306,18 +363,19 @@ public sealed record ThemeDefinition
             return FromPalette(palette);
         }
 
-        // Graphite is light whatever the mode, and follows the softening.
-        if (named == AppNamedTheme.Graphite)
-        {
-            return reducedContrast ? Graphite.Softened() : Graphite;
-        }
-
         var dark = mode switch
         {
             AppThemeMode.Light => false,
             AppThemeMode.Dark => true,
             _ => systemPrefersDark,
         };
+
+        // Graphite follows the mode and the softening, with its one red.
+        if (named == AppNamedTheme.Graphite)
+        {
+            var graphite = dark ? GraphiteDark : Graphite;
+            return reducedContrast ? graphite.Softened() : graphite;
+        }
 
         // Salon follows the mode and the softening like Almatter's own
         // palette, with its one accent instead of the user's choice.
