@@ -26,6 +26,7 @@ public partial class App : Application
         {
             // Before any window, the login screen included, is built.
             Loc.Instance.SetLanguage(SettingsStore.Load().Language);
+            ImeContextLeakGuard.Install();
 
             var stored = SessionStore.Load();
             if (stored is not null)
