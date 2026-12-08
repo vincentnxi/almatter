@@ -25,6 +25,20 @@ function Get-DotNetRuntimes {
 }
 
 Write-Report "Windows: $((Get-CimInstance Win32_OperatingSystem).Caption) $((Get-CimInstance Win32_OperatingSystem).BuildNumber)"
+
+# Since late 2026 the Sandbox image starts with Smart App Control on, which
+# refuses every unsigned Setup ("an application control policy has blocked
+# this file") before it writes a single log line. Almatter is not signed
+# yet, so it is switched off here — inside the throwaway sandbox only. A
+# user's PC with Smart App Control on would block the installer the same
+# way: that is a signing question, not something this test can check.
+$ciPolicy = 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy'
+$sacState = (Get-ItemProperty $ciPolicy -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState
+if ($sacState -and $sacState -ne 0) {
+    Set-ItemProperty $ciPolicy -Name VerifiedAndReputablePolicyState -Value 0 -Type DWord
+    & CiTool.exe --refresh --json | Out-Null
+    Write-Report "Smart App Control was $sacState (1 = on); switched off: $((Get-ItemProperty $ciPolicy).VerifiedAndReputablePolicyState -eq 0)"
+}
 Write-Report "vcruntime140.dll in System32 before install: $(Test-Path "$env:windir\System32\vcruntime140.dll")"
 Write-Report ".NET runtimes before install: '$(Get-DotNetRuntimes)'"
 
@@ -67,6 +81,9 @@ $started = Get-Date
 # WaitForExit rather than -Wait: -Wait also waits for whatever Setup starts,
 # and with /AUTOUPDATE=1 that is Almatter itself, which keeps running.
 $process = Start-Process $setup.FullName -ArgumentList ($setupArguments + "/LOG=$results\setup.log") -PassThru
+# Reading Handle before the process exits is what lets ExitCode be read
+# afterwards; without it the report showed an empty exit code.
+$null = $process.Handle
 $process.WaitForExit()
 Write-Report "Setup exit code: $($process.ExitCode) after $([int]((Get-Date) - $started).TotalSeconds) s"
 Write-Report ".NET runtimes after install: '$(Get-DotNetRuntimes)'"
@@ -118,6 +135,7 @@ if (Test-Path $iconFile) {
     [IO.File]::AppendAllText($iconFile, 'x')
     $before = (Get-FileHash $iconFile).Hash
     $process = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', "/LOG=$results\setup-again.log" -PassThru
+    $null = $process.Handle
     $process.WaitForExit()
     Write-Report "Second install exit code: $($process.ExitCode); chosen icon kept: $((Get-FileHash $iconFile).Hash -eq $before)"
     Get-Process Almatter -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
