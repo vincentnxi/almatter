@@ -939,6 +939,18 @@ impl Database {
         Ok(())
     }
 
+    /// Forgets that `user_id` was typing in `channel_id` — called when their
+    /// message lands, so "X écrit…" goes away with it instead of lingering
+    /// until the TTL runs out, as if they were already writing another one.
+    /// Mattermost's own clients do the same on a `posted` event.
+    pub fn clear_typing(&self, channel_id: &str, user_id: &str) -> rusqlite::Result<()> {
+        self.conn.execute(
+            "DELETE FROM typing_events WHERE channel_id = ?1 AND user_id = ?2",
+            params![channel_id, user_id],
+        )?;
+        Ok(())
+    }
+
     /// Who's currently typing in a channel — "currently" meaning a typing
     /// event arrived within `ttl_millis` of `now_millis`; Mattermost's own
     /// clients re-send one every couple of seconds while you keep typing, so
@@ -2748,6 +2760,14 @@ mod tests {
         // Now far enough past both TTLs that everything's expired (and pruned).
         assert!(db.typing_users_for_channel("c1", 50_000, 5000).unwrap().is_empty());
         assert!(db.typing_users_for_channel("c2", 50_000, 5000).unwrap().is_empty());
+
+        // clear_typing removes only that user in that channel.
+        db.record_typing("c1", "u1", 60_000).unwrap();
+        db.record_typing("c1", "u2", 60_000).unwrap();
+        db.record_typing("c2", "u1", 60_000).unwrap();
+        db.clear_typing("c1", "u1").unwrap();
+        assert_eq!(db.typing_users_for_channel("c1", 60_000, 5000).unwrap(), vec!["u2".to_string()]);
+        assert_eq!(db.typing_users_for_channel("c2", 60_000, 5000).unwrap(), vec!["u1".to_string()]);
     }
 
     #[test]

@@ -689,6 +689,12 @@ async fn handle_event(text: &str, user_id: &str, client: &MattermostClient, db: 
             crate::db::note_error(&e);
             crate::db::log("ws", &format!("failed to cache a live post: {e}"));
         }
+        // The author has just sent what they were typing: their typing
+        // indicator ends with this message, not 6 s later.
+        if let Err(e) = cache.clear_typing(&post.channel_id, &post.user_id) {
+            crate::db::note_error(&e);
+            crate::db::log("ws", &format!("failed to clear typing: {e}"));
+        }
         // Reply counts are computed live from the posts table on every read
         // (see Database::cached_posts_for_channel), so a newly-cached reply
         // is reflected the moment it's inserted — nothing more to do here.
@@ -1125,6 +1131,41 @@ mod tests {
         assert_eq!(posts[0].message, "typo here");
         assert_eq!(posts[0].edit_at, 2000);
         assert_eq!(posts[0].metadata.reactions.len(), 1, "the edit must not wipe reactions");
+    }
+
+    /// Once someone's message arrives, their "is typing" must go with it —
+    /// not linger for the rest of the TTL as if they were writing another.
+    /// Someone else typing in the same channel stays.
+    #[tokio::test]
+    async fn handle_event_posted_clears_the_authors_typing_indicator() {
+        let db: &'static Mutex<Database> =
+            Box::leak(Box::new(Mutex::new(Database::open_in_memory().unwrap())));
+        let client = MattermostClient::new("http://127.0.0.1:1");
+        for who in ["u1", "u2"] {
+            handle_event(
+                &json!({ "event": "typing", "data": { "user_id": who }, "broadcast": { "channel_id": "c1" } }).to_string(),
+                "me",
+                &client,
+                db,
+            )
+            .await;
+        }
+        let now = chrono::Utc::now().timestamp_millis();
+        let mut typing = db.lock().unwrap().typing_users_for_channel("c1", now, 6000).unwrap();
+        typing.sort();
+        assert_eq!(typing, vec!["u1".to_string(), "u2".to_string()]);
+
+        let post = json!({ "id": "p1", "channel_id": "c1", "user_id": "u1", "message": "hi", "create_at": 1000 });
+        handle_event(
+            &json!({ "event": "posted", "data": { "post": post.to_string() } }).to_string(),
+            "me",
+            &client,
+            db,
+        )
+        .await;
+
+        let typing = db.lock().unwrap().typing_users_for_channel("c1", now, 6000).unwrap();
+        assert_eq!(typing, vec!["u2".to_string()]);
     }
 
     /// A reaction event carries the reaction, not the message — so it must
