@@ -47,10 +47,11 @@ internal static class SingleInstance
     // name, it is not a secret) cannot take it first and keep Almatter from
     // starting. On Windows this restricts the mutex's permissions to this
     // user and refuses one someone else created under the same name. On
-    // Linux, .NET 10 already keeps named mutexes in a folder only the user
+    // Linux, .NET 10 already kept named mutexes in a folder only the user
     // can open ($XDG_RUNTIME_DIR/.dotnet, else ~/.dotnet; checked under
-    // WSL on 2026-11-28, older .NET used a /tmp folder open to everyone):
-    // the option states the intent rather than relying on that default.
+    // WSL on 2026-11-28, older .NET used a /tmp folder open to everyone),
+    // and .NET 11 makes user scope the documented default on Unix: the
+    // option states the intent rather than relying on that default.
     // CurrentSessionOnly is the old "Local\" prefix.
     private static readonly NamedWaitHandleOptions MutexOptions = new()
     {

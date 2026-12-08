@@ -22,28 +22,32 @@ depuis, est spécifique à Windows et à réécrire.
   `almatter_ffi.dll` / `libalmatter_ffi.so` / `libalmatter_ffi.dylib` selon l'OS. Le
   csproj copie celui des trois que Cargo produit sur la machine de build (propriété
   `CoreLibrary`, choisie d'après le système qui compile).
-- **Le projet lui-même** cible `net10.0` depuis le 2026-10-09 (auparavant
-  `net10.0-windows`) : il se compile donc sous Linux et macOS, et le compilateur signale
+- **Le projet lui-même** cible une version de .NET sans suffixe de système depuis le
+  2026-10-09 (`net10.0` au lieu de `net10.0-windows`, puis `net11.0` depuis le
+  2026-12-08) : il se compile donc sous Linux et macOS, et le compilateur signale
   tout appel à une API .NET réservée à Windows qui ne serait pas derrière un
   `OperatingSystem.IsWindows()`. Attention, il ne voit pas les `DllImport` vers
   `user32.dll` et consorts : ceux-là restent à garder à la main.
 - **La compilation sous Linux est vérifiée à chaque envoi** par
   `.github/workflows/build-linux.yml` (cœur Rust, ses tests, puis l'application, sur
   Ubuntu). Ce fichier fait aussi office de liste des prérequis : un compilateur C,
-  `pkg-config`, `libssl-dev`, Rust et le SDK .NET 10. Il prouve que le code compile, pas
+  `pkg-config`, `libssl-dev`, Rust et le SDK .NET 11. Il prouve que le code compile, pas
   que l'application fonctionne.
 - **Premier lancement sous Linux le 2026-10-17** (Ubuntu, session graphique avec Wayland
   et XWayland) : compilation sans avertissement, `libalmatter_ffi.so` chargée, connexion
   au serveur et affichage normaux. C'est un constat d'usage, pas une recette de test :
   les points marqués « à tester » plus bas n'ont pas été vérifiés un par un.
 
-  Pour compiler et lancer à la main (prérequis : voir ci-dessus ; `dotnet-sdk-10.0` vient
-  des dépôts Ubuntu, Rust de `rustup`) :
+  Pour compiler et lancer à la main (prérequis : voir ci-dessus ; Rust vient de
+  `rustup`). Le SDK .NET 11 ne vient pas des dépôts Ubuntu : Ubuntu 26.04 n'y propose que
+  `dotnet-sdk-10.0` (vérifié le 2026-12-08). Il s'installe avec le script de Microsoft,
+  `dotnet-install.sh --channel 11.0`. L'application publiée n'en a pas besoin, elle est
+  compilée en code natif.
 
   ```bash
   cd core && cargo build -p almatter-ffi                 # d'abord : dotnet build ne lance jamais cargo
   cd ../app/Almatter.App && dotnet build
-  dotnet bin/Debug/net10.0/Almatter.dll
+  dotnet bin/Debug/net11.0/Almatter.dll
   ```
 
   Le csproj copie `libalmatter_ffi.so` à côté de `Almatter.dll`. Sous Linux, la session
@@ -159,7 +163,8 @@ anciennes visées par le projet.
 
 ## Point d'entrée pour la reprise
 
-Fait le 2026-10-09, depuis Windows : le projet cible `net10.0`, le csproj copie le bon
+Fait le 2026-10-09, depuis Windows : le projet cible `net10.0` (`net11.0` depuis le
+2026-12-08), le csproj copie le bon
 binaire natif (`.dll`/`.so`/`.dylib`), chaque bloc du tableau ci-dessus est derrière une
 vérification de plateforme, et la compilation Linux est vérifiée à chaque envoi.
 

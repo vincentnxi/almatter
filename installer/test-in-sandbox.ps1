@@ -1,4 +1,4 @@
-# Tests the installer on a fresh Windows (no .NET 10, no Visual C++ runtime
+# Tests the installer on a fresh Windows (no .NET runtime, no Visual C++ runtime
 # from other apps) using Windows Sandbox. Build the installer first with
 # build-installer.ps1.
 #

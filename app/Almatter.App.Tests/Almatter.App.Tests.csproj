@@ -4,7 +4,7 @@
        Run with `dotnet test app/Almatter.App.Tests`. Never shipped: the
        installer only publishes Almatter.App. -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>

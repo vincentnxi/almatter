@@ -149,7 +149,7 @@ shadows and the animations, which give the processor extra drawing work.
 
 - [Rust](https://rustup.rs) (stable, MSVC toolchain — `rustup` offers to install the
   Visual Studio C++ build tools it needs)
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 - [Inno Setup 6](https://jrsoftware.org/isinfo.php) — only to build the installer
 
 ### Run a development build
@@ -389,7 +389,7 @@ ombres portées et les animations, qui donnent du travail de dessin en plus au p
 
 - [Rust](https://rustup.rs) (stable, chaîne MSVC — `rustup` propose d'installer les
   outils de compilation C++ de Visual Studio nécessaires)
-- [SDK .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [SDK .NET 11](https://dotnet.microsoft.com/download/dotnet/11.0)
 - [Inno Setup 6](https://jrsoftware.org/isinfo.php) — uniquement pour fabriquer
   l'installeur
 

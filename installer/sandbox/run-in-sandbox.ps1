@@ -1,4 +1,4 @@
-# Runs INSIDE Windows Sandbox (a fresh Windows with no .NET 10), started by
+# Runs INSIDE Windows Sandbox (a fresh Windows with no .NET runtime), started by
 # test-in-sandbox.ps1. Installs Almatter silently, then records what a
 # first-time user's PC would go through into C:\Almatter\results\report.txt,
 # which lands in installer\sandbox-results on the host.
@@ -18,15 +18,15 @@ function Write-Report([string]$line) {
     Add-Content -Path $report -Value $stamped -Encoding UTF8
 }
 
-function Get-DotNet10 {
+function Get-DotNetRuntimes {
     if (Test-Path $netCoreDir) {
-        (Get-ChildItem $netCoreDir -Directory -Filter '10.*' | Select-Object -ExpandProperty Name) -join ', '
+        (Get-ChildItem $netCoreDir -Directory | Select-Object -ExpandProperty Name) -join ', '
     }
 }
 
 Write-Report "Windows: $((Get-CimInstance Win32_OperatingSystem).Caption) $((Get-CimInstance Win32_OperatingSystem).BuildNumber)"
 Write-Report "vcruntime140.dll in System32 before install: $(Test-Path "$env:windir\System32\vcruntime140.dll")"
-Write-Report ".NET 10 before install: '$(Get-DotNet10)'"
+Write-Report ".NET runtimes before install: '$(Get-DotNetRuntimes)'"
 
 function Write-AppFolder([string]$label) {
     $files = Get-ChildItem $app -File -ErrorAction SilentlyContinue
@@ -41,7 +41,7 @@ if ($previous) {
     $started = Get-Date
     $process = Start-Process $previous.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', "/LOG=$results\setup-previous.log" -Wait -PassThru
     Write-Report "Older setup exit code: $($process.ExitCode) after $([int]((Get-Date) - $started).TotalSeconds) s"
-    Write-Report ".NET 10 after the older install: '$(Get-DotNet10)'"
+    Write-Report ".NET runtimes after the older install: '$(Get-DotNetRuntimes)'"
     Write-AppFolder 'Before the update'
     $oldVersion = (Get-Item "$app\Almatter.exe" -ErrorAction SilentlyContinue).VersionInfo.ProductVersion
     Write-Report "Older Almatter.exe version: '$oldVersion'"
@@ -69,7 +69,7 @@ $started = Get-Date
 $process = Start-Process $setup.FullName -ArgumentList ($setupArguments + "/LOG=$results\setup.log") -PassThru
 $process.WaitForExit()
 Write-Report "Setup exit code: $($process.ExitCode) after $([int]((Get-Date) - $started).TotalSeconds) s"
-Write-Report ".NET 10 after install: '$(Get-DotNet10)'"
+Write-Report ".NET runtimes after install: '$(Get-DotNetRuntimes)'"
 Write-Report "Almatter.exe installed: $(Test-Path "$app\Almatter.exe")"
 if ($asAutoUpdate) {
     Start-Sleep -Seconds 10

@@ -1,11 +1,11 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <!-- Plain net10.0, not net10.0-windows: the same project then builds on
+    <!-- Plain net11.0, not net11.0-windows: the same project then builds on
          Linux and macOS, and the compiler points out any call to a
          Windows-only API that isn't behind an OperatingSystem.IsWindows()
          check. See docs/PLATFORM_PORTABILITY.md. -->
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <!-- The executable, and therefore the name in Task Manager, is
          "Almatter" rather than the project name. RootNamespace is pinned
          because it otherwise follows AssemblyName, and every namespace in
@@ -126,6 +126,6 @@
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
   </ItemGroup>
 </Project>
