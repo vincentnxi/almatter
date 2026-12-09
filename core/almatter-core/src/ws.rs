@@ -62,6 +62,8 @@ struct EventData {
     /// message on another device: the read state the server now holds.
     msg_count: Option<i64>,
     mention_count: Option<i64>,
+    /// Set on `status_change` (with `user_id`): someone's new status.
+    status: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -153,6 +155,43 @@ static RESYNCS: AtomicU64 = AtomicU64::new(0);
 
 pub fn resync_count() -> u64 {
     RESYNCS.load(Ordering::SeqCst)
+}
+
+/// Statuses the server announced live since the app last asked: user id →
+/// newest status. Kept in memory only, like every presence value (a stale
+/// one read back later would mislead), and drained on each poll tick.
+static STATUS_CHANGES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+
+/// A large server announces everyone's changes; the app drains this several
+/// times a second, so the cap only matters if it stopped draining.
+const MAX_PENDING_STATUSES: usize = 10_000;
+
+/// Mattermost's own status strings. Anything else is not passed on.
+const KNOWN_STATUSES: &[&str] = &["online", "away", "dnd", "offline"];
+
+fn note_status_change(user_id: &str, status: &str) {
+    if user_id.is_empty() || !KNOWN_STATUSES.contains(&status) {
+        return;
+    }
+    let mut pending = slot(&STATUS_CHANGES);
+    let map = pending.get_or_insert_with(HashMap::new);
+    if map.len() >= MAX_PENDING_STATUSES && !map.contains_key(user_id) {
+        return;
+    }
+    map.insert(user_id.to_owned(), status.to_owned());
+}
+
+/// Takes the statuses announced since the last call. What made the app's
+/// own status follow the server at once instead of at the next minute's
+/// read: coming back showed "away" for up to a minute after the server had
+/// already put the user back online.
+pub fn take_status_changes() -> Vec<crate::models::UserStatus> {
+    slot(&STATUS_CHANGES)
+        .take()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(user_id, status)| crate::models::UserStatus { user_id, status, manual: false })
+        .collect()
 }
 
 /// How many times the live connection has come up in this run, the first
@@ -542,6 +581,14 @@ async fn handle_event(text: &str, user_id: &str, client: &MattermostClient, db: 
     match envelope.event.as_deref() {
         Some("typing") => {
             handle_typing_event(&envelope, user_id, db);
+            return;
+        }
+        Some("status_change") => {
+            if let Some(data) = envelope.data.as_ref() {
+                if let (Some(who), Some(status)) = (data.user_id.as_deref(), data.status.as_deref()) {
+                    note_status_change(who, status);
+                }
+            }
             return;
         }
         // Someone else corrected a message. Without this the old text sat
@@ -1058,6 +1105,29 @@ mod tests {
 
         let cache = db.lock().unwrap();
         assert!(cache.cached_posts_for_channel("any").unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn status_change_events_are_handed_over_once_newest_first_known_only() {
+        let db: &'static Mutex<Database> =
+            Box::leak(Box::new(Mutex::new(Database::open_in_memory().unwrap())));
+        let client = MattermostClient::new("http://127.0.0.1:1");
+        let event = |who: &str, status: &str| {
+            json!({ "event": "status_change", "data": { "user_id": who, "status": status } }).to_string()
+        };
+
+        handle_event(&event("statususer", "away"), "me", &client, db).await;
+        handle_event(&event("statususer", "online"), "me", &client, db).await;
+        handle_event(&event("statusother", "<script>"), "me", &client, db).await;
+
+        let mine: Vec<_> = take_status_changes()
+            .into_iter()
+            .filter(|s| s.user_id.starts_with("status"))
+            .collect();
+        assert_eq!(mine.len(), 1);
+        assert_eq!(mine[0].user_id, "statususer");
+        assert_eq!(mine[0].status, "online");
+        assert!(take_status_changes().iter().all(|s| !s.user_id.starts_with("status")), "a drain, not a peek");
     }
 
     #[tokio::test]

@@ -608,6 +608,19 @@ public partial class MainViewModel : ViewModelBase
 
     private DateTime _lastPollTickAt = DateTime.MinValue;
 
+    /// <summary>Input this recent means the user is at the computer right now.</summary>
+    private static readonly TimeSpan JustUsedInput = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// This user's status was picked by hand (here or on another device), as
+    /// the server last said. Activity reports never override such a status,
+    /// so "away" then is not something to correct.
+    /// </summary>
+    private bool _myStatusIsManual;
+
+    /// <summary>The current stretch of "away" has already had its confirm window.</summary>
+    private bool _awayPushSpent;
+
     /// <summary>
     /// When the user last picked a status by hand. A presence refresh already
     /// in flight at that moment carries the old value and must not put it back
@@ -1305,11 +1318,32 @@ public partial class MainViewModel : ViewModelBase
                     // the status shortly after — otherwise the picker stayed
                     // on "away" for up to two minutes after the mouse moved.
                     var now = DateTime.UtcNow;
-                    var isIdle = IsUserIdle();
+                    var idleTime = SystemIdle.IdleTime();
+                    var isIdle = idleTime is { } idle && idle >= IdleThreshold;
                     var wokeUp = _lastPollTickAt != DateTime.MinValue && now - _lastPollTickAt >= SuspendGap;
                     _lastPollTickAt = now;
                     var cameBack = (_wasIdle || wokeUp) && !isIdle;
                     _wasIdle = isIdle;
+
+                    // Shown away by the server (not by hand) while the mouse
+                    // or keyboard has just been used: that is coming back too.
+                    // The server can put the user away before this app counts
+                    // them idle, and then nothing said otherwise until the
+                    // next minute's report. Once per stretch of "away": if
+                    // the server still won't move after a whole confirm
+                    // window, the minute's reports carry on as usual.
+                    var shownAway = MyStatus is PresenceStatus.Away or PresenceStatus.Offline;
+                    if (!shownAway)
+                    {
+                        _awayPushSpent = false;
+                    }
+                    var justUsed = idleTime is { } sinceInput && sinceInput < JustUsedInput;
+                    if (!cameBack && shownAway && justUsed && !_myStatusIsManual && !_awayPushSpent && now >= _comeBackConfirmUntil)
+                    {
+                        cameBack = true;
+                        _awayPushSpent = true;
+                    }
+
                     if (cameBack || now - _lastActivityReportAt >= ActivityReportInterval)
                     {
                         _lastActivityReportAt = now;
@@ -1338,7 +1372,7 @@ public partial class MainViewModel : ViewModelBase
                         _lastPresenceRefreshAt = now;
                         await RefreshPresenceAsync();
                         var status = await Dispatcher.UIThread.InvokeAsync(() => MyStatus);
-                        if (status is not (PresenceStatus.Away or PresenceStatus.Offline))
+                        if (status is not (PresenceStatus.Away or PresenceStatus.Offline) || _myStatusIsManual)
                         {
                             _comeBackConfirmUntil = DateTime.MinValue;
                         }
@@ -1375,7 +1409,8 @@ public partial class MainViewModel : ViewModelBase
 
                 try
                 {
-                    var (mentions, reactions, resyncs, cacheResets) = await _service.GetAndClearNotificationEventsAsync();
+                    var (mentions, reactions, resyncs, cacheResets, liveStatuses) = await _service.GetAndClearNotificationEventsAsync();
+                    await ApplyLiveStatusesAsync(liveStatuses);
                     if (_seenCacheResets is { } seenCacheResets && cacheResets != seenCacheResets)
                     {
                         // Only taken note of once the fetch worked: offline,
@@ -2879,6 +2914,9 @@ public partial class MainViewModel : ViewModelBase
     {
         IsStatusPickerOpen = false;
         _lastStatusPickedAt = DateTime.UtcNow;
+        // The server keeps any status set this way, "online" included,
+        // over activity reports.
+        _myStatusIsManual = true;
         MyStatus = status switch
         {
             "online" => PresenceStatus.Online,
@@ -6414,35 +6452,81 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        await Dispatcher.UIThread.InvokeAsync(() =>
-        {
-            foreach (var status in statuses)
-            {
-                if (status.UserId == _session.User.Id)
-                {
-                    // A pick made while this request was out is newer than
-                    // its answer — keep the pick.
-                    if (_lastStatusPickedAt < askedAt)
-                    {
-                        MyStatus = ToPresence(status.Status);
-                    }
-                    // Written directly as well: MyStatus's change handler
-                    // doesn't run when the value is unchanged.
-                    _presenceByUserId[status.UserId] = MyStatus;
-                    continue;
-                }
-                _presenceByUserId[status.UserId] = ToPresence(status.Status);
-            }
+        await Dispatcher.UIThread.InvokeAsync(() => ApplyStatuses(statuses, askedAt, live: false));
+    }
 
-            foreach (var dm in DirectMessages.Concat(FavoriteDirectMessages))
+    /// <summary>
+    /// Statuses the server announced over the live connection since the last
+    /// tick. Without these the app only learnt of a change at its next
+    /// minute's read: back at the keyboard, the picker went on saying "away"
+    /// for up to a minute after the server had already put the user back.
+    /// </summary>
+    private async Task ApplyLiveStatusesAsync(List<UserStatusDto> statuses)
+    {
+        if (statuses.Count == 0)
+        {
+            return;
+        }
+        var receivedAt = DateTime.UtcNow;
+        await Dispatcher.UIThread.InvokeAsync(() => ApplyStatuses(statuses, receivedAt - LiveStatusPickGrace, live: true));
+    }
+
+    /// <summary>
+    /// A live event announcing this user's status within this long after a
+    /// pick may have left the server before the pick reached it; the pick
+    /// wins.
+    /// </summary>
+    private static readonly TimeSpan LiveStatusPickGrace = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// Writes statuses into the dots and the picker. <paramref name="askedAt"/>:
+    /// a pick made after it is newer than these values. A live event covers
+    /// anyone on the server, so it only updates people already shown.
+    /// </summary>
+    private void ApplyStatuses(List<UserStatusDto> statuses, DateTime askedAt, bool live)
+    {
+        var changed = false;
+        foreach (var status in statuses)
+        {
+            if (status.UserId == _session.User.Id)
             {
-                if (!dm.IsGroup && _presenceByUserId.TryGetValue(dm.OtherUserId, out var presence))
+                // A pick made while this request was out is newer than
+                // its answer — keep the pick.
+                if (_lastStatusPickedAt < askedAt)
                 {
-                    dm.Presence = presence;
+                    MyStatus = ToPresence(status.Status);
+                    // Live events don't say; only a read does.
+                    if (!live)
+                    {
+                        _myStatusIsManual = status.Manual;
+                    }
                 }
+                // Written directly as well: MyStatus's change handler
+                // doesn't run when the value is unchanged.
+                _presenceByUserId[status.UserId] = MyStatus;
+                changed = true;
+                continue;
             }
-            ApplyPresenceToMessages();
-        });
+            if (live && !_presenceByUserId.ContainsKey(status.UserId))
+            {
+                continue;
+            }
+            _presenceByUserId[status.UserId] = ToPresence(status.Status);
+            changed = true;
+        }
+        if (!changed)
+        {
+            return;
+        }
+
+        foreach (var dm in DirectMessages.Concat(FavoriteDirectMessages))
+        {
+            if (!dm.IsGroup && _presenceByUserId.TryGetValue(dm.OtherUserId, out var presence))
+            {
+                dm.Presence = presence;
+            }
+        }
+        ApplyPresenceToMessages();
     }
 
     /// <summary>
@@ -6468,8 +6552,6 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
-    /// <summary>No keyboard or mouse input anywhere on the computer for <see cref="IdleThreshold"/>. Unknown reads as active.</summary>
-    private static bool IsUserIdle() => SystemIdle.IdleTime() is { } idle && idle >= IdleThreshold;
 
     /// <summary>Everyone with a message currently loaded — the channel, the open thread and its root.</summary>
     private IEnumerable<string> LoadedMessageAuthorIds()

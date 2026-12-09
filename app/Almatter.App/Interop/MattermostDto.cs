@@ -277,6 +277,8 @@ public sealed class UserStatusDto
 {
     [JsonPropertyName("user_id")] public string UserId { get; set; } = "";
     [JsonPropertyName("status")] public string Status { get; set; } = "offline";
+    /// <summary>Picked by hand: activity reports never override it. Always false on live events, which don't say.</summary>
+    [JsonPropertyName("manual")] public bool Manual { get; set; }
 }
 
 /// <summary>The user's own names, and the ones their organisation's server fills itself.</summary>
@@ -444,4 +446,6 @@ internal sealed class MentionEventsData
     [JsonPropertyName("resyncs")] public long Resyncs { get; set; }
     /// <summary>How many times a damaged cache was replaced during this session; see db::cache_resets in the core.</summary>
     [JsonPropertyName("cache_resets")] public long CacheResets { get; set; }
+    /// <summary>Statuses announced live since the last drain; see ws::take_status_changes in the core.</summary>
+    [JsonPropertyName("statuses")] public List<UserStatusDto> Statuses { get; set; } = [];
 }

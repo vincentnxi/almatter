@@ -554,6 +554,12 @@ pub struct UserStatus {
     pub user_id: String,
     /// One of Mattermost's own status strings: "online", "away", "dnd", "offline".
     pub status: String,
+    /// Picked by hand rather than set by the server or a client's activity
+    /// reports. Activity reports never override such a status, so the app
+    /// stops sending them on its account. Absent from live `status_change`
+    /// events, hence the default.
+    #[serde(default)]
+    pub manual: bool,
 }
 
 /// One row of `GET /users/{id}/preferences/favorite_channel` — Mattermost's

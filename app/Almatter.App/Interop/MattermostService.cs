@@ -268,10 +268,10 @@ public sealed class MattermostService
     /// each time the core replaced a damaged cache: the cache is empty, and
     /// the caller fetches everything on screen again.
     /// </summary>
-    public async Task<(List<MentionEventDto> Mentions, List<ReactionEventDto> Reactions, long Resyncs, long CacheResets)> GetAndClearNotificationEventsAsync()
+    public async Task<(List<MentionEventDto> Mentions, List<ReactionEventDto> Reactions, long Resyncs, long CacheResets, List<UserStatusDto> Statuses)> GetAndClearNotificationEventsAsync()
     {
         var data = await CallAsync<MentionEventsData>(new JsonObject { ["command"] = "get_and_clear_mention_events" });
-        return (data.Events, data.Reactions, data.Resyncs, data.CacheResets);
+        return (data.Events, data.Reactions, data.Resyncs, data.CacheResets, data.Statuses);
     }
 
     public async Task<List<UserDto>> GetCachedUsersAsync(IEnumerable<string> userIds)
