@@ -580,8 +580,33 @@ public partial class MainViewModel : ViewModelBase
     /// After coming back, how long to wait before re-reading this user's
     /// status: the report goes over the socket and the read over HTTP, so
     /// asking straight away can beat the server to it and read "away" again.
+    /// Also the gap between further tries while the server still says away.
     /// </summary>
     private static readonly TimeSpan PresenceRecheckDelay = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// How long, after coming back, the report is repeated until the server
+    /// confirms the user is no longer away. One report was not enough: sent
+    /// just after the computer wakes, it goes into a connection that died
+    /// during sleep and is lost, and the status stayed "away" until the next
+    /// minute's report — or longer if that one met the same dead connection.
+    /// </summary>
+    private static readonly TimeSpan ComeBackConfirmWindow = TimeSpan.FromSeconds(90);
+
+    /// <summary>Until when coming back is still being confirmed; MinValue when not.</summary>
+    private DateTime _comeBackConfirmUntil = DateTime.MinValue;
+
+    /// <summary>When the next confirming report and status read are due.</summary>
+    private DateTime _nextComeBackCheckAt = DateTime.MinValue;
+
+    /// <summary>
+    /// A poll tick later than this after the previous one means the loop was
+    /// frozen — the computer slept or hibernated. Counts as coming back even
+    /// if the user went to sleep too soon to be counted idle first.
+    /// </summary>
+    private static readonly TimeSpan SuspendGap = TimeSpan.FromSeconds(30);
+
+    private DateTime _lastPollTickAt = DateTime.MinValue;
 
     /// <summary>
     /// When the user last picked a status by hand. A presence refresh already
@@ -1279,17 +1304,44 @@ public partial class MainViewModel : ViewModelBase
                     // now rather than at the next minute's report, and re-read
                     // the status shortly after — otherwise the picker stayed
                     // on "away" for up to two minutes after the mouse moved.
+                    var now = DateTime.UtcNow;
                     var isIdle = IsUserIdle();
-                    var cameBack = _wasIdle && !isIdle;
+                    var wokeUp = _lastPollTickAt != DateTime.MinValue && now - _lastPollTickAt >= SuspendGap;
+                    _lastPollTickAt = now;
+                    var cameBack = (_wasIdle || wokeUp) && !isIdle;
                     _wasIdle = isIdle;
-                    if (cameBack || DateTime.UtcNow - _lastActivityReportAt >= ActivityReportInterval)
+                    if (cameBack || now - _lastActivityReportAt >= ActivityReportInterval)
                     {
-                        _lastActivityReportAt = DateTime.UtcNow;
+                        _lastActivityReportAt = now;
                         await ReportActivityAsync(isIdle);
                     }
                     if (cameBack)
                     {
-                        _lastPresenceRefreshAt = DateTime.UtcNow - PresenceRefreshInterval + PresenceRecheckDelay;
+                        _comeBackConfirmUntil = now + ComeBackConfirmWindow;
+                        _nextComeBackCheckAt = now + PresenceRecheckDelay;
+                    }
+                    else if (isIdle)
+                    {
+                        _comeBackConfirmUntil = DateTime.MinValue;
+                    }
+
+                    // Keep saying so until the server agrees: the first report
+                    // can be lost (connection dead after sleep, reconnecting).
+                    // Away or offline both still mean "not back yet"; a status
+                    // picked by hand is never overridden, so retrying on it
+                    // just runs out the window harmlessly.
+                    if (now < _comeBackConfirmUntil && now >= _nextComeBackCheckAt)
+                    {
+                        _nextComeBackCheckAt = now + PresenceRecheckDelay;
+                        _lastActivityReportAt = now;
+                        await ReportActivityAsync(isIdle: false);
+                        _lastPresenceRefreshAt = now;
+                        await RefreshPresenceAsync();
+                        var status = await Dispatcher.UIThread.InvokeAsync(() => MyStatus);
+                        if (status is not (PresenceStatus.Away or PresenceStatus.Offline))
+                        {
+                            _comeBackConfirmUntil = DateTime.MinValue;
+                        }
                     }
 
                     if (DateTime.UtcNow - _lastPresenceRefreshAt >= PresenceRefreshInterval)
