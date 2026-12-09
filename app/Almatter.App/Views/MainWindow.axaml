@@ -211,19 +211,13 @@
              MessageItem itself, and only ever shown when that message starts a
              new day (see MessageItem.DateSeparatorLabel). -->
         <DataTemplate x:Key="DateSeparatorTemplate" DataType="models:MessageItem">
-            <!-- A solid rule each side of a small card, rounded like the
-                 rows and attachment cards rather than a full pill, and
-                 lifted off the rule by a light shadow. -->
-            <Grid ColumnDefinitions="*,Auto,*" Margin="0,10,0,14">
-                <Border Grid.Column="0" Height="1" VerticalAlignment="Center" Background="{DynamicResource DividerStrongBrush}" />
-                <Border Grid.Column="1" Margin="10,0" Padding="10,3" CornerRadius="{DynamicResource RowRadiusValue}"
-                        Background="{DynamicResource CardBgBrush}"
-                        BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                        BoxShadow="{DynamicResource RaisedShadow}">
-                    <TextBlock Text="{Binding DateSeparatorLabel}" FontSize="11.5" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextSecondaryBrush}" />
-                </Border>
-                <Border Grid.Column="2" Height="1" VerticalAlignment="Center" Background="{DynamicResource DividerStrongBrush}" />
+            <!-- A quiet hairline each side of the day, written plainly:
+                 the day is a landmark, not a button. -->
+            <Grid ColumnDefinitions="*,Auto,*" Margin="0,12,0,4">
+                <Border Grid.Column="0" Height="1" VerticalAlignment="Center" Background="{DynamicResource DividerBrush}" />
+                <TextBlock Grid.Column="1" Margin="14,0" Text="{Binding DateSeparatorLabel}" FontSize="12" FontWeight="SemiBold"
+                           LetterSpacing="0.2" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <Border Grid.Column="2" Height="1" VerticalAlignment="Center" Background="{DynamicResource DividerBrush}" />
             </Grid>
         </DataTemplate>
 
@@ -528,6 +522,37 @@
         <Style Selector="Border.message-row:pointerover Button.hover-reveal-btn">
             <Setter Property="Opacity" Value="1" />
             <Setter Property="IsHitTestVisible" Value="True" />
+        </Style>
+        <!-- A message's actions: one bar, shown while the pointer is over
+             the row. Opacity/IsHitTestVisible for the same reason as above:
+             the bar keeps its size, so hovering never changes the row. -->
+        <Style Selector="Border.action-bar">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RowRadiusValue}" />
+            <Setter Property="Padding" Value="2" />
+            <Setter Property="BoxShadow" Value="{DynamicResource CardShadow}" />
+        </Style>
+        <Style Selector="Border.message-row:pointerover Border.action-bar">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsHitTestVisible" Value="True" />
+        </Style>
+        <!-- Flat inside the bar; only the button under the pointer lights up. -->
+        <Style Selector="Border.bar-face">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+        <Style Selector="Button.bar-action:pointerover Border.bar-face">
+            <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
+        </Style>
+        <Style Selector="TextBlock.gutter-time">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="Border.message-row:pointerover TextBlock.gutter-time">
+            <Setter Property="Opacity" Value="1" />
         </Style>
 
         <!-- Transparent rather than unset: a Border with no Background at
@@ -1124,11 +1149,23 @@
                                                      HorizontalAlignment="Right" VerticalAlignment="Bottom" />
                                         </Panel>
                                     </Button>
+                                    <!-- A message grouped under the one above has no name line:
+                                         its time shows in the empty avatar column while the
+                                         pointer is over it. Opacity, not IsVisible, so the row's
+                                         size never changes on hover. -->
+                                    <TextBlock Grid.Column="0" Classes="gutter-time" IsVisible="{Binding !ShowHeader}" Text="{Binding TimeLabel}"
+                                               FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}"
+                                               HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,0,0" />
                                     <StackPanel Grid.Column="1" Margin="10,0,0,0">
-                                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,14" IsVisible="{Binding ShowHeader}">
-                                            <TextBlock Text="{Binding AuthorName}" FontWeight="Bold"
+                                        <!-- The name sits close to its text (7 px), while a new
+                                             sender's row starts further down (RowPadding): the eye
+                                             reads each person's messages as one block. -->
+                                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,7" IsVisible="{Binding ShowHeader}">
+                                            <TextBlock Text="{Binding AuthorName}" FontWeight="SemiBold" Foreground="{Binding AuthorNameBrush}"
                                                        FontSize="{Binding #RootWindow.((vm:MainViewModel)DataContext).Settings.MessageFontSize}" />
-                                            <TextBlock Text="{Binding TimeLabel}" FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding TimeLabel}" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding T.EditedInHeader, Source={x:Static loc:Loc.Instance}}" IsVisible="{Binding ShowsEditedInHeader}" Margin="-4,0,0,0"
+                                                       FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
                                             <TextBlock Text="{Binding T.Sending, Source={x:Static loc:Loc.Instance}}" FontSize="11.5" FontStyle="Italic" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" IsVisible="{Binding IsPending}" />
                                             <!-- Sits on the header line, which already exists, so marking a
                                                  message pinned costs the row no extra height — and with the
@@ -1209,7 +1246,7 @@
                                             </StackPanel>
                                         </StackPanel>
 
-                                        <TextBlock Text="{Binding T.Edited, Source={x:Static loc:Loc.Instance}}" IsVisible="{Binding IsEdited}" Margin="6,1,0,0"
+                                        <TextBlock Text="{Binding T.Edited, Source={x:Static loc:Loc.Instance}}" IsVisible="{Binding ShowsEditedBelow}" Margin="6,1,0,0"
                                                    FontSize="11" FontStyle="Italic" Foreground="{DynamicResource TextTertiaryBrush}" />
 
                                         <!-- Attached pictures, as thumbnails. Each box is sized up
@@ -1330,10 +1367,15 @@
                                                             <Button Grid.Column="0" Classes="row-button" ToolTip.Tip="{Binding T.Open, Source={x:Static loc:Loc.Instance}}"
                                                                     Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).OpenAttachmentCommand}"
                                                                     CommandParameter="{Binding}">
-                                                                <Grid ColumnDefinitions="Auto,*" Margin="10,8,6,8">
-                                                                    <Path Grid.Column="0" Margin="0,0,8,0" Data="M14 2 L6 2 A2 2 0 0 0 4 4 L4 18 A2 2 0 0 0 6 20 L18 20 A2 2 0 0 0 20 18 L20 8 Z M14 2 L14 8 L20 8"
-                                                                          Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.6" Width="20" Height="20" Stretch="Uniform" />
-                                                                    <StackPanel Grid.Column="1">
+                                                                <Grid ColumnDefinitions="Auto,*" Margin="8,7,6,7">
+                                                                    <!-- The file's icon on a small accent-tinted tile. -->
+                                                                    <Border Grid.Column="0" Margin="0,0,10,0" Width="34" Height="34" VerticalAlignment="Center"
+                                                                            CornerRadius="{DynamicResource RowRadiusValue}" Background="{DynamicResource AccentSoftBrush}">
+                                                                        <Path Data="M14 2 L6 2 A2 2 0 0 0 4 4 L4 18 A2 2 0 0 0 6 20 L18 20 A2 2 0 0 0 20 18 L20 8 Z M14 2 L14 8 L20 8 M8 13 L16 13 M8 17 L13 17"
+                                                                              Stroke="{DynamicResource AccentTextBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"
+                                                                              Width="17" Height="17" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                    </Border>
+                                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                                         <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis" />
                                                                         <TextBlock Text="{Binding SizeLabel}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" IsVisible="{Binding !IsDownloading}" />
                                                                         <TextBlock Text="{Binding T.Downloading, Source={x:Static loc:Loc.Instance}}" FontSize="11" FontStyle="Italic" Foreground="{DynamicResource TextTertiaryBrush}" IsVisible="{Binding IsDownloading}" />
@@ -1372,7 +1414,9 @@
                                                             PointerEntered="OnReactionPointerEntered"
                                                             Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).ToggleReactionCommand}"
                                                             CommandParameter="{Binding}">
-                                                        <Border BorderBrush="{Binding BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="9,3">
+                                                        <!-- Same corners as a selected channel row. -->
+                                                        <Border Background="{Binding Background}" BorderBrush="{Binding BorderBrush}" BorderThickness="1"
+                                                                CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,3">
                                                             <StackPanel Orientation="Horizontal" Spacing="5">
                                                                 <Image Source="{Binding Image}" IsVisible="{Binding Image, Converter={x:Static conv:ObjectConverters.IsNotNull}}"
                                                                        Width="23" Height="23" Stretch="Uniform" />
@@ -1397,8 +1441,12 @@
                                 </Grid>
                                 <!-- Bottom-right rather than top-right: a long message is read
                                      down to its end, which is where the actions then are —
-                                     no scrolling back up to its first line to react or reply. -->
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,2" Spacing="4">
+                                     no scrolling back up to its first line to react or reply.
+                                     One small bar with one outline and one shadow, flat buttons
+                                     inside: the actions read as a single tool, not a string of
+                                     separate bubbles. -->
+                                <Border Classes="action-bar" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,2">
+                                <StackPanel Orientation="Horizontal" Spacing="1">
                                     <!-- The most-used emoji, one click away, to the left of the
                                          other actions. Hidden while the message is still being
                                          sent: there is no post on the server to react to yet. -->
@@ -1406,15 +1454,15 @@
                                                   IsVisible="{Binding !IsPending}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
-                                                <StackPanel Orientation="Horizontal" Spacing="4" />
+                                                <StackPanel Orientation="Horizontal" Spacing="1" />
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate DataType="models:EmojiPickerItem">
-                                                <Button Classes="row-button hover-reveal-btn" Width="26" Height="26"
+                                                <Button Classes="row-button bar-action" Width="28" Height="26"
                                                         ToolTip.Tip="{Binding Name}"
                                                         Click="OnQuickReactClick">
-                                                    <Border CornerRadius="13" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" BoxShadow="{DynamicResource CardShadow}">
+                                                    <Border Classes="bar-face">
                                                         <Panel>
                                                             <TextBlock Text="{Binding Glyph}" FontSize="14" IsVisible="{Binding !IsCustom}"
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -1425,31 +1473,34 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <Button Classes="row-button hover-reveal-btn" IsVisible="{Binding IsMine}"
-                                            Width="26" Height="26" ToolTip.Tip="{Binding T.Edit, Source={x:Static loc:Loc.Instance}}"
+                                    <!-- Sets the quick emoji apart from the actions. -->
+                                    <Border IsVisible="{Binding !IsPending}" Width="1" Height="16" Margin="3,0" VerticalAlignment="Center"
+                                            Background="{DynamicResource DividerBrush}" />
+                                    <Button Classes="row-button bar-action" IsVisible="{Binding IsMine}"
+                                            Width="28" Height="26" ToolTip.Tip="{Binding T.Edit, Source={x:Static loc:Loc.Instance}}"
                                             Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).StartEditMessageCommand}"
                                             CommandParameter="{Binding}">
-                                        <Border CornerRadius="13" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" BoxShadow="{DynamicResource CardShadow}">
+                                        <Border Classes="bar-face">
                                             <Path Data="M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"
                                                   Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" StrokeJoin="Round"
                                                   Width="14" Height="14" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
                                     </Button>
-                                    <Button Classes="row-button hover-reveal-btn" IsVisible="{Binding IsMine}"
-                                            Width="26" Height="26" ToolTip.Tip="{Binding T.Delete, Source={x:Static loc:Loc.Instance}}"
+                                    <Button Classes="row-button bar-action" IsVisible="{Binding IsMine}"
+                                            Width="28" Height="26" ToolTip.Tip="{Binding T.Delete, Source={x:Static loc:Loc.Instance}}"
                                             Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).RequestDeleteMessageCommand}"
                                             CommandParameter="{Binding}">
-                                        <Border CornerRadius="13" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" BoxShadow="{DynamicResource CardShadow}">
+                                        <Border Classes="bar-face">
                                             <Path Data="M3 6h18 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2 M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"
                                                   Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" StrokeJoin="Round"
                                                   Width="14" Height="14" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
                                     </Button>
-                                    <Button Classes="row-button hover-reveal-btn" IsVisible="{Binding !IsPending}"
-                                            Width="26" Height="26" ToolTip.Tip="{Binding CopyLinkTip}"
+                                    <Button Classes="row-button bar-action" IsVisible="{Binding !IsPending}"
+                                            Width="28" Height="26" ToolTip.Tip="{Binding CopyLinkTip}"
                                             Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).CopyMessageLinkCommand}"
                                             CommandParameter="{Binding}">
-                                        <Border CornerRadius="13" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" BoxShadow="{DynamicResource CardShadow}">
+                                        <Border Classes="bar-face">
                                             <Panel>
                                                 <Path IsVisible="{Binding !IsLinkJustCopied}"
                                                       Data="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"
@@ -1461,21 +1512,21 @@
                                             </Panel>
                                         </Border>
                                     </Button>
-                                    <Button Classes="row-button hover-reveal-btn" Width="26" Height="26"
+                                    <Button Classes="row-button bar-action" Width="28" Height="26"
                                             ToolTip.Tip="{Binding PinActionLabel}"
                                             Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).TogglePinCommand}"
                                             CommandParameter="{Binding}">
-                                        <Border CornerRadius="13" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" BoxShadow="{DynamicResource CardShadow}">
+                                        <Border Classes="bar-face">
                                             <Path Data="M12 17v5 M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
                                                   Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round"
                                                   Width="14" Height="14" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
                                     </Button>
-                                    <Button Classes="row-button hover-reveal-btn" ToolTip.Tip="{Binding T.AddReaction, Source={x:Static loc:Loc.Instance}}"
-                                            Width="26" Height="26"
+                                    <Button Classes="row-button bar-action" ToolTip.Tip="{Binding T.AddReaction, Source={x:Static loc:Loc.Instance}}"
+                                            Width="28" Height="26"
                                             Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).OpenEmojiPickerCommand}"
                                             CommandParameter="{Binding Id}">
-                                        <Border CornerRadius="13" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" BoxShadow="{DynamicResource CardShadow}">
+                                        <Border Classes="bar-face">
                                             <Canvas Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center">
                                                 <Ellipse Width="16" Height="16" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.3" />
                                                 <Ellipse Canvas.Left="4.3" Canvas.Top="5.3" Width="1.8" Height="1.8" Fill="{DynamicResource TextSecondaryBrush}" />
@@ -1484,17 +1535,18 @@
                                             </Canvas>
                                         </Border>
                                     </Button>
-                                    <Button Classes="row-button hover-reveal-btn" IsVisible="{Binding !IsPending}" ToolTip.Tip="{Binding T.Reply, Source={x:Static loc:Loc.Instance}}"
-                                            Width="26" Height="26"
+                                    <Button Classes="row-button bar-action" IsVisible="{Binding !IsPending}" ToolTip.Tip="{Binding T.Reply, Source={x:Static loc:Loc.Instance}}"
+                                            Width="28" Height="26"
                                             Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).OpenThreadCommand}"
                                             CommandParameter="{Binding ReplyTargetId}">
-                                        <Border CornerRadius="13" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" BoxShadow="{DynamicResource CardShadow}">
+                                        <Border Classes="bar-face">
                                             <Path Data="M9 14 4 9 9 4 M20 20v-7a4 4 0 0 0-4-4H4"
                                                   Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round"
                                                   Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
                                     </Button>
                                 </StackPanel>
+                                </Border>
                                 </Panel>
                             </Border>
                           </StackPanel>
@@ -1773,10 +1825,12 @@
                                         </Panel>
                                     </Button>
                                     <StackPanel Grid.Column="1" Margin="8,0,0,0" Spacing="1">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <TextBlock Text="{Binding AuthorName}" FontWeight="Bold"
+                                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,5">
+                                            <TextBlock Text="{Binding AuthorName}" FontWeight="SemiBold" Foreground="{Binding AuthorNameBrush}"
                                                        FontSize="{Binding #RootWindow.((vm:MainViewModel)DataContext).Settings.MessageFontSize}" />
-                                            <TextBlock Text="{Binding TimeLabel}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding TimeLabel}" FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding T.EditedInHeader, Source={x:Static loc:Loc.Instance}}" IsVisible="{Binding IsEdited}" Margin="-3,0,0,0"
+                                                       FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
                                             <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center" IsVisible="{Binding IsPinned}">
                                                 <Path Data="M12 17v5 M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
                                                       Stroke="{DynamicResource AccentTextBrush}" StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round"
@@ -1906,10 +1960,12 @@
                                                 </Panel>
                                             </Button>
                                             <StackPanel Grid.Column="1" Margin="8,0,0,0" Spacing="1">
-                                                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding ShowHeader}">
-                                                    <TextBlock Text="{Binding AuthorName}" FontWeight="Bold"
+                                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,5" IsVisible="{Binding ShowHeader}">
+                                                    <TextBlock Text="{Binding AuthorName}" FontWeight="SemiBold" Foreground="{Binding AuthorNameBrush}"
                                                                FontSize="{Binding #RootWindow.((vm:MainViewModel)DataContext).Settings.MessageFontSize}" />
-                                                    <TextBlock Text="{Binding TimeLabel}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding TimeLabel}" FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding T.EditedInHeader, Source={x:Static loc:Loc.Instance}}" IsVisible="{Binding ShowsEditedInHeader}" Margin="-3,0,0,0"
+                                                               FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
                                                     <TextBlock Text="{Binding T.Sending, Source={x:Static loc:Loc.Instance}}" FontSize="11" FontStyle="Italic" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" IsVisible="{Binding IsPending}" />
                                                     <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center" IsVisible="{Binding IsPinned}">
                                                         <Path Data="M12 17v5 M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"

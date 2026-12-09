@@ -66,6 +66,8 @@ public sealed partial class Strings
     public required string Sending { get; init; }
     public required string Pinned { get; init; }
     public required string Edited { get; init; }
+    /// <summary>After the time on a message's name line, when the message was edited.</summary>
+    public required string EditedInHeader { get; init; }
     /// <summary>Under a long message cut short, to open the rest.</summary>
     public required string ShowMore { get; init; }
     /// <summary>Under a long message opened in full, to cut it short again.</summary>
@@ -244,6 +246,8 @@ public sealed partial class Strings
     public required string SoundForAllMessagesHint { get; init; }
     public required string LinkPreviews { get; init; }
     public required string LinkPreviewsHint { get; init; }
+    public required string ColoredAuthorNames { get; init; }
+    public required string ColoredAuthorNamesHint { get; init; }
     public required string PerformanceMode { get; init; }
     public required string PerformanceModeHint { get; init; }
     public required string OriginalNameTips { get; init; }

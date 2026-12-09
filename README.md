@@ -41,6 +41,8 @@ fraction of that, and to stay usable on older machines.
 - **Pictures** — a message's pictures can be folded away, GIFs play on a click (one at a
   time), and a picture whose address is in the text (such as a Giphy GIF) shows under it.
 - **Link previews**, each one foldable, with a setting to turn them all off.
+- **Colored names** — each person's name takes a shade of their avatar, readable in every
+  theme; a setting puts them all back in the text color.
 - **Search** messages, find a conversation by name from the sidebar (Ctrl+K), browse and
   join channels, start direct messages.
 - **Offline outbox** — messages written while disconnected are queued and sent when the
@@ -273,6 +275,8 @@ rester utilisable sur des machines anciennes.
   (un seul à la fois), et une image dont l'adresse figure dans le texte (un GIF Giphy,
   par exemple) s'affiche en dessous.
 - **Aperçus de liens**, repliables un par un et désactivables dans les réglages.
+- **Pseudos en couleur** — le nom de chaque personne prend une teinte de son avatar,
+  lisible dans tous les thèmes ; un réglage les remet tous dans la couleur du texte.
 - **Recherche** dans les messages, conversation retrouvée par son nom depuis la barre
   latérale (Ctrl+K), parcours et ajout de canaux, messages directs.
 - **File d'envoi hors ligne** — les messages écrits sans connexion sont mis en attente

@@ -85,9 +85,17 @@ public sealed partial class MessageItem : ObservableObject
 
     public string CopyLinkTip => IsLinkJustCopied ? Loc.S.MessageLinkCopied : Loc.S.CopyMessageLink;
 
-    /// <summary>True once this message has been edited (Mattermost's own edit_at &gt; 0) — shown as a small "(modifié)" tag after the text.</summary>
+    /// <summary>True once this message has been edited (Mattermost's own edit_at &gt; 0) — shown as "· modifié" after the time, or under the text of a message that has no name line.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsEditedInHeader))]
+    [NotifyPropertyChangedFor(nameof(ShowsEditedBelow))]
     public partial bool IsEdited { get; set; }
+
+    /// <summary>"· modifié" sits after the time on the name line, which costs the row no height.</summary>
+    public bool ShowsEditedInHeader => IsEdited && ShowHeader;
+
+    /// <summary>A message grouped under the one above has no name line: its "(modifié)" stays under the text.</summary>
+    public bool ShowsEditedBelow => IsEdited && !ShowHeader;
 
     /// <summary>
     /// True while this specific message is loaded into the composer for
@@ -127,6 +135,9 @@ public sealed partial class MessageItem : ObservableObject
     /// is shown: the first one, when older messages are loaded above it.</remarks>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RowPadding))]
+    [NotifyPropertyChangedFor(nameof(ShowHeader))]
+    [NotifyPropertyChangedFor(nameof(ShowsEditedInHeader))]
+    [NotifyPropertyChangedFor(nameof(ShowsEditedBelow))]
     public partial bool IsContinuation { get; set; }
 
     /// <summary>
@@ -148,7 +159,7 @@ public sealed partial class MessageItem : ObservableObject
     /// <remarks>A row that names the reader starts 10 px further left, for its bar
     /// (see the "mention" style in MainWindow.axaml): 2 of border and these
     /// 8 put its content back in line.</remarks>
-    public Thickness RowPadding => new(MentionsMe ? 8 : 0, IsContinuation ? 4 : 10, 8, 4);
+    public Thickness RowPadding => new(MentionsMe ? 8 : 0, IsContinuation ? 4 : 16, 8, 4);
 
     /// <summary>
     /// The day this message was sent ("Aujourd'hui", "Hier", "mardi 3 juin"),
@@ -255,6 +266,8 @@ public sealed partial class MessageItem : ObservableObject
     partial void OnIsPinnedChanged(bool value)
     {
         OnPropertyChanged(nameof(ShowHeader));
+        OnPropertyChanged(nameof(ShowsEditedInHeader));
+        OnPropertyChanged(nameof(ShowsEditedBelow));
         OnPropertyChanged(nameof(PinActionLabel));
     }
 
@@ -328,6 +341,12 @@ public sealed partial class MessageItem : ObservableObject
     }
 
     public IBrush AvatarBrush => ColorTokens.Solid(AvatarHex);
+
+    /// <summary>The author's name in a readable shade of their avatar colour, so each person stands apart at a glance.</summary>
+    public IBrush AuthorNameBrush => ColorTokens.AuthorName(AvatarHex);
+
+    /// <summary>Repaints the author's name after a theme change.</summary>
+    public void RefreshAuthorColor() => OnPropertyChanged(nameof(AuthorNameBrush));
 
     /// <summary>The author's real profile picture, once fetched — null until then (or forever, on a fetch failure), so the colored-initials circle stays as the fallback rather than an empty gap.</summary>
     [ObservableProperty]

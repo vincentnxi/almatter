@@ -23,8 +23,14 @@ namespace Almatter.App.ViewModels;
 
 public partial class MainViewModel : ViewModelBase
 {
-    private static readonly string[] AvatarPalette =
-        ["#8752A3", "#3B7A57", "#B0554B", "#4A6FA5", "#8A6D3B", "#5C6BC0"];
+    /// <summary>
+    /// A person's colour, for their initials and their name: eight hues
+    /// spread evenly around the colour wheel (red, orange, olive, green,
+    /// teal, blue, violet, pink) so two people seldom look alike, each dark
+    /// enough for white initials (4,9:1 or more).
+    /// </summary>
+    internal static readonly string[] AvatarPalette =
+        ["#B0504A", "#A85F1C", "#7F6C1E", "#3B7A4A", "#23797C", "#3E6DB0", "#7E55B8", "#A8467F"];
 
     private readonly MattermostService _service = new();
     private readonly Session _session;
@@ -1019,6 +1025,7 @@ public partial class MainViewModel : ViewModelBase
         }
 
         Settings = SettingsStore.Load();
+        ColorTokens.ColoredAuthorNames = Settings.ColoredAuthorNames;
 
         // Restore the shape the app was left in. The remembered channel is
         // only a preference here: both load paths check it still exists
@@ -1090,6 +1097,15 @@ public partial class MainViewModel : ViewModelBase
                 RefreshFontSizeSelection();
                 OnPropertyChanged(nameof(InlineEmojiSize));
                 OnPropertyChanged(nameof(MessageLineHeight));
+            }
+            else if (e.PropertyName == nameof(AppSettings.ColoredAuthorNames))
+            {
+                ColorTokens.ColoredAuthorNames = Settings.ColoredAuthorNames;
+                foreach (var message in Messages.Concat(ThreadReplies))
+                {
+                    message.RefreshAuthorColor();
+                }
+                ThreadRootMessage?.RefreshAuthorColor();
             }
             else if (e.PropertyName == nameof(AppSettings.ShowLinkPreviews))
             {
@@ -5260,6 +5276,9 @@ public partial class MainViewModel : ViewModelBase
     private void ToggleLinkPreviews() => Settings.ShowLinkPreviews = !Settings.ShowLinkPreviews;
 
     [RelayCommand]
+    private void ToggleColoredAuthorNames() => Settings.ColoredAuthorNames = !Settings.ColoredAuthorNames;
+
+    [RelayCommand]
     private void TogglePerformanceMode() => Settings.PerformanceMode = !Settings.PerformanceMode;
 
     [RelayCommand]
@@ -5561,6 +5580,7 @@ public partial class MainViewModel : ViewModelBase
             reaction.RefreshColors();
         }
         message.RefreshPresence();
+        message.RefreshAuthorColor();
     }
 
     private void RefreshFontSizeSelection()

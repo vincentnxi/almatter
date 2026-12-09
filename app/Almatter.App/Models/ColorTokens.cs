@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Avalonia.Media;
 
 namespace Almatter.App.Models;
@@ -55,6 +57,10 @@ public static class ColorTokens
     public static void ApplyTheme(ThemeDefinition theme)
     {
         Theme = theme;
+        lock (AuthorNameCache)
+        {
+            AuthorNameCache.Clear();
+        }
 
         var accentColor = Color.Parse(theme.AccentHex);
         Accent = new SolidColorBrush(accentColor);
@@ -139,6 +145,80 @@ public static class ColorTokens
                 new GradientStop(Color.Parse(bottom), 1),
             },
         };
+    }
+
+    /// <summary>Author-name brushes already worked out for the current theme, by avatar colour (there are only a handful).</summary>
+    private static readonly Dictionary<string, IBrush> AuthorNameCache = [];
+
+    /// <summary>The "Pseudos en couleur" setting: off, every name is in the text colour.</summary>
+    public static bool ColoredAuthorNames { get; set; } = true;
+
+    /// <summary>The least contrast an author's name keeps against the conversation's ground.</summary>
+    public const double AuthorNameMinContrast = 5.0;
+
+    /// <summary>
+    /// An author's name, tinted with their avatar colour so each person reads
+    /// apart at a glance. The avatar colour is moved toward the theme's text
+    /// colour until it reads clearly on the conversation's ground (both ends
+    /// of a gradient ground included): on a dark theme it starts as a soft
+    /// tint (a quarter of the way to the text colour), on a light one
+    /// it starts as the avatar colour itself.
+    /// </summary>
+    public static IBrush AuthorName(string avatarHex)
+    {
+        if (!ColoredAuthorNames)
+        {
+            return TextPrimary;
+        }
+        lock (AuthorNameCache)
+        {
+            if (!AuthorNameCache.TryGetValue(avatarHex, out var brush))
+            {
+                brush = new SolidColorBrush(AuthorNameColor(Theme, avatarHex));
+                AuthorNameCache[avatarHex] = brush;
+            }
+            return brush;
+        }
+    }
+
+    /// <summary>The colour behind <see cref="AuthorName"/>, for a given theme. Public for the tests.</summary>
+    public static Color AuthorNameColor(ThemeDefinition theme, string avatarHex)
+    {
+        if (!Color.TryParse(avatarHex, out var avatar))
+        {
+            return Color.Parse(theme.TextPrimary);
+        }
+        var text = Color.Parse(theme.TextPrimary);
+        var grounds = new List<Color> { Color.Parse(theme.BgApp) };
+        if (theme.GroundTopHex is { } top && theme.GroundBottomHex is { } bottom)
+        {
+            grounds.Add(Color.Parse(top));
+            grounds.Add(Color.Parse(bottom));
+        }
+
+        for (var amount = theme.IsDark ? 0.25 : 0.0; amount < 1.0; amount += 0.05)
+        {
+            var candidate = Lerp(avatar, text, amount);
+            if (grounds.TrueForAll(ground => Contrast(candidate, ground) >= AuthorNameMinContrast))
+            {
+                return candidate;
+            }
+        }
+        return text;
+    }
+
+    /// <summary>WCAG contrast ratio between two opaque colours (1 to 21).</summary>
+    public static double Contrast(Color a, Color b)
+    {
+        static double Channel(byte value)
+        {
+            var v = value / 255.0;
+            return v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+        }
+        static double Luminance(Color c) => 0.2126 * Channel(c.R) + 0.7152 * Channel(c.G) + 0.0722 * Channel(c.B);
+        var la = Luminance(a);
+        var lb = Luminance(b);
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
     }
 
     private static Color Lerp(Color from, Color to, double amount)

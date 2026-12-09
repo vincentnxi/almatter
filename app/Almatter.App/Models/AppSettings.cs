@@ -128,6 +128,7 @@ public sealed partial class AppSettings : ObservableObject
     {
         OnPropertyChanged(nameof(ReducedContrastCheckBrush));
         OnPropertyChanged(nameof(LinkPreviewsCheckBrush));
+        OnPropertyChanged(nameof(ColoredAuthorNamesCheckBrush));
         OnPropertyChanged(nameof(SoundForAllMessagesCheckBrush));
         OnPropertyChanged(nameof(CheckForUpdatesCheckBrush));
     }
@@ -170,6 +171,15 @@ public sealed partial class AppSettings : ObservableObject
     public IBrush LinkPreviewsCheckBrush => ShowLinkPreviews ? ColorTokens.Accent : Brushes.Transparent;
 
     partial void OnShowLinkPreviewsChanged(bool value) => OnPropertyChanged(nameof(LinkPreviewsCheckBrush));
+
+    /// <summary>Whether authors' names take a shade of their avatar colour, or all stay in the text colour.</summary>
+    [ObservableProperty]
+    public partial bool ColoredAuthorNames { get; set; } = true;
+
+    [JsonIgnore]
+    public IBrush ColoredAuthorNamesCheckBrush => ColoredAuthorNames ? ColorTokens.Accent : Brushes.Transparent;
+
+    partial void OnColoredAuthorNamesChanged(bool value) => OnPropertyChanged(nameof(ColoredAuthorNamesCheckBrush));
 
     /// <summary>
     /// For modest machines: no drop shadows (each is a blur the processor

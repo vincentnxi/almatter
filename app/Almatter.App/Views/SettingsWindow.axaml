@@ -598,6 +598,20 @@
                             </Border>
                         </Grid>
                     </Button>
+
+                    <Border Classes="separator" />
+
+                    <Button Classes="row-button" Command="{Binding ToggleColoredAuthorNamesCommand}">
+                        <Grid ColumnDefinitions="*,Auto" Background="Transparent">
+                            <StackPanel Grid.Column="0" Spacing="2">
+                                <TextBlock Classes="setting-label" Text="{Binding T.ColoredAuthorNames, Source={x:Static loc:Loc.Instance}}" />
+                                <TextBlock Classes="setting-hint" Text="{Binding T.ColoredAuthorNamesHint, Source={x:Static loc:Loc.Instance}}" />
+                            </StackPanel>
+                            <Border Grid.Column="1" Classes="check" Background="{Binding Settings.ColoredAuthorNamesCheckBrush}">
+                                <Path IsVisible="{Binding Settings.ColoredAuthorNames}" Data="M4 9l3 3 6-7" />
+                            </Border>
+                        </Grid>
+                    </Button>
                 </StackPanel>
 
                 <!-- ── GÉNÉRAL ───────────────────────────────────────── -->

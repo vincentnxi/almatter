@@ -37,10 +37,13 @@ public sealed partial class ReactionItem : ObservableObject
 
     public IBrush BorderBrush => ReactedByMe ? ColorTokens.Accent : ColorTokens.Divider;
     public IBrush TextBrush => ReactedByMe ? ColorTokens.AccentInk : ColorTokens.TextSecondary;
+    /// <summary>A filled pill: the accent tint (like a selected channel) for the reader's own reaction, a card for the others.</summary>
+    public IBrush Background => ReactedByMe ? ColorTokens.AccentSoft : ColorTokens.CardBg;
 
     /// <summary>Called after the accent color or theme changes so an already-built reaction pill repaints in place.</summary>
     public void RefreshColors()
     {
+        OnPropertyChanged(nameof(Background));
         OnPropertyChanged(nameof(BorderBrush));
         OnPropertyChanged(nameof(TextBrush));
     }
