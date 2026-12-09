@@ -622,6 +622,98 @@ public partial class MainViewModel : ViewModelBase
     private bool _awayPushSpent;
 
     /// <summary>
+    /// How often the return watcher looks at the last input. One system call
+    /// and nothing else — none of the poll loop's trips into the core — so
+    /// it can afford to look often, and only runs while shown away.
+    /// </summary>
+    private static readonly TimeSpan ReturnWatchInterval = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>1 while the return watcher runs (Interlocked).</summary>
+    private int _returnWatcherRunning;
+
+    /// <summary>Set to 1 by the return watcher when it saw the user come back; the poll loop takes it.</summary>
+    private int _returnSeenByWatcher;
+
+    /// <summary>Released to end the poll loop's wait early.</summary>
+    private readonly SemaphoreSlim _pollWake = new(0, 1);
+
+    /// <summary>
+    /// While shown away, watches for the first touch of the mouse or keyboard
+    /// and turns the dot green at that moment. The poll loop only looks every
+    /// two seconds with the window in the background, and the server's answer
+    /// waited for its next tick too: several seconds in all, where the
+    /// official client reacts at once.
+    /// </summary>
+    private void StartReturnWatcher(CancellationToken cancellationToken)
+    {
+        if (Interlocked.Exchange(ref _returnWatcherRunning, 1) == 1)
+        {
+            return;
+        }
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                while (!cancellationToken.IsCancellationRequested
+                    && MyStatus is PresenceStatus.Away or PresenceStatus.Offline
+                    && !_myStatusIsManual)
+                {
+                    await Task.Delay(ReturnWatchInterval, cancellationToken);
+                    if (SystemIdle.IdleTime() is { } idle && idle < ReturnWatchInterval + ReturnWatchInterval)
+                    {
+                        await Dispatcher.UIThread.InvokeAsync(ShowBackOptimistically);
+                        await ReportActivityAsync(isIdle: false);
+                        Interlocked.Exchange(ref _returnSeenByWatcher, 1);
+                        WakePollLoop();
+                        break;
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Logging out or closing.
+            }
+            catch (Exception ex)
+            {
+                CrashLogger.Write("return watcher failed", ex);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _returnWatcherRunning, 0);
+            }
+        }, cancellationToken);
+    }
+
+    private void WakePollLoop()
+    {
+        try
+        {
+            _pollWake.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // Already woken.
+        }
+    }
+
+    /// <summary>
+    /// Shows this user available before the server confirms it. Only called
+    /// when the server's "away" was not picked by hand, which an activity
+    /// report always clears; should it not, the confirm window's status read
+    /// a few seconds later puts the server's value back.
+    /// </summary>
+    private void ShowBackOptimistically()
+    {
+        if (MyStatus is not (PresenceStatus.Away or PresenceStatus.Offline) || _myStatusIsManual)
+        {
+            return;
+        }
+        MyStatus = PresenceStatus.Online;
+        _presenceByUserId[_session.User.Id] = MyStatus;
+        ApplyPresenceToMessages();
+    }
+
+    /// <summary>
     /// When the user last picked a status by hand. A presence refresh already
     /// in flight at that moment carries the old value and must not put it back
     /// in the picker.
@@ -1275,7 +1367,9 @@ public partial class MainViewModel : ViewModelBase
             {
                 try
                 {
-                    await Task.Delay(WindowIsInForeground ? PollInterval : BackgroundPollInterval, cancellationToken);
+                    // Cut short by the return watcher, so coming back is
+                    // handled at once rather than at the next tick.
+                    await _pollWake.WaitAsync(WindowIsInForeground ? PollInterval : BackgroundPollInterval, cancellationToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -1337,11 +1431,21 @@ public partial class MainViewModel : ViewModelBase
                     {
                         _awayPushSpent = false;
                     }
+                    var watchForReturn = shownAway && !_myStatusIsManual && !_awayPushSpent && now >= _comeBackConfirmUntil;
                     var justUsed = idleTime is { } sinceInput && sinceInput < JustUsedInput;
-                    if (!cameBack && shownAway && justUsed && !_myStatusIsManual && !_awayPushSpent && now >= _comeBackConfirmUntil)
+                    var seenByWatcher = Interlocked.Exchange(ref _returnSeenByWatcher, 0) == 1;
+                    if (!cameBack && (seenByWatcher || (watchForReturn && justUsed)))
                     {
                         cameBack = true;
                         _awayPushSpent = true;
+                    }
+                    else if (watchForReturn)
+                    {
+                        StartReturnWatcher(cancellationToken);
+                    }
+                    if (cameBack && shownAway && !_myStatusIsManual)
+                    {
+                        await Dispatcher.UIThread.InvokeAsync(ShowBackOptimistically);
                     }
 
                     if (cameBack || now - _lastActivityReportAt >= ActivityReportInterval)
