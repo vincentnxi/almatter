@@ -20,17 +20,18 @@ internal interface IDesktopNotifier : IDisposable
     event EventHandler? Clicked;
 
     /// <summary>
-    /// A <paramref name="personal"/> notification — aimed at this user, not
-    /// just a message in one of their channels — has to stand out from the
-    /// rest. No notification system lets an app colour its text, so it gets
-    /// a 🔔 in front of its title (emoji are drawn in colour). Whether it
+    /// A personal notification — aimed at this user, not just a message in
+    /// one of their channels — has to stand out from the rest. No
+    /// notification system lets an app colour the notification or its text,
+    /// so it gets a 🔔 in front of its title (emoji are drawn in colour) and
+    /// a green pastille on the person's picture (see RoundAvatar). Whether it
     /// makes a sound is the caller's call: by default only personal ones do,
     /// unless the user asked for a sound on every message.
     ///
-    /// <paramref name="avatarPath"/> is the person's cached profile picture,
-    /// shown beside the text; null (or unreadable) keeps the plain look.
+    /// The picture is the person's cached profile picture, else their
+    /// initials on their avatar colour, as in the app.
     /// </summary>
-    void Show(string title, string text, bool personal, bool sound, string? avatarPath);
+    void Show(Models.DesktopNotification notification);
 
     /// <summary>Redraws the notification-area icon from an .ico file (see AppIcon). Null or unreadable keeps the current one.</summary>
     void SetIcon(string? iconPath);
@@ -57,7 +58,7 @@ internal static class DesktopNotifier
     private sealed class NoDesktopNotifier : IDesktopNotifier
     {
         public event EventHandler? Clicked { add { } remove { } }
-        public void Show(string title, string text, bool personal, bool sound, string? avatarPath) { }
+        public void Show(Models.DesktopNotification notification) { }
         public void SetIcon(string? iconPath) { }
         public void Dispose() { }
     }
@@ -206,7 +207,7 @@ internal sealed class WindowsTrayNotifier : IDesktopNotifier
         }
     }
 
-    public void Show(string title, string text, bool personal, bool sound, string? avatarPath)
+    public void Show(Models.DesktopNotification notification)
     {
         if (_disposed)
         {
@@ -216,14 +217,14 @@ internal sealed class WindowsTrayNotifier : IDesktopNotifier
         // The previous notification's picture can only go once the shell has
         // moved on to this one.
         var previousAvatar = _balloonIcon;
-        _balloonIcon = CreateAvatarIcon(avatarPath);
+        _balloonIcon = CreatePictureIcon(notification);
 
         var data = NewData();
         data.uFlags = NIF_INFO;
-        data.szInfoTitle = Truncate(personal ? "🔔 " + title : title, 63);
-        data.szInfo = Truncate(text, 255);
+        data.szInfoTitle = Truncate(notification.IsPersonal ? "🔔 " + notification.Title : notification.Title, 63);
+        data.szInfo = Truncate(notification.Text, 255);
         data.dwInfoFlags = _balloonIcon != IntPtr.Zero ? NIIF_USER | NIIF_LARGE_ICON : NIIF_INFO;
-        if (!sound)
+        if (!notification.PlaysSound)
         {
             data.dwInfoFlags |= NIIF_NOSOUND;
         }
@@ -241,21 +242,18 @@ internal sealed class WindowsTrayNotifier : IDesktopNotifier
     }
 
     /// <summary>
-    /// The avatar as a Windows icon, cut into a circle like everywhere else in
-    /// the app. Windows builds an icon straight from PNG bytes, so the round
-    /// picture Skia draws needs no pixel copying of our own. Zero when there
-    /// is no picture or it can't be read — the notification then goes out
+    /// The notification's picture as a Windows icon: the avatar cut into a
+    /// circle like everywhere else in the app, or the person's initials, plus
+    /// the green pastille on a personal one. Windows builds an icon straight
+    /// from PNG bytes, so the picture Skia draws needs no pixel copying of
+    /// our own. Zero when it can't be drawn — the notification then goes out
     /// without one rather than not at all.
     /// </summary>
-    private static IntPtr CreateAvatarIcon(string? avatarPath)
+    private static IntPtr CreatePictureIcon(Models.DesktopNotification notification)
     {
-        if (avatarPath is null)
-        {
-            return IntPtr.Zero;
-        }
         try
         {
-            var png = RoundAvatar.ToPng(avatarPath, AvatarIconSize);
+            var png = RoundAvatar.NotificationPicture(notification.AvatarPath, notification.Initials, notification.AvatarHex, notification.Badge, AvatarIconSize);
             if (png is null)
             {
                 return IntPtr.Zero;

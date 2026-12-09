@@ -1908,17 +1908,12 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Resolves an author/channel name for a queued mention and raises NotificationReceived for MainWindow to actually show.</summary>
     private async Task RaiseMentionNotificationAsync(MentionEventDto mention)
     {
-        var authorName = await NotificationDisplayNameAsync(mention.AuthorId);
+        var (authorName, initials) = await NotificationAuthorAsync(mention.AuthorId);
         var title = NotificationTitle(authorName, mention.ChannelId);
         var plain = MessageTextParser.ToPlainText(mention.Message);
         var text = plain.Length > 140 ? TextTruncation.Head(plain, 140) + "…" : plain;
 
-        // Every private conversation counts, group ones included. The core
-        // flags mentions, replies in the user's threads and links to their
-        // messages; the channel type settles the rest without asking it.
-        var channelType = _loadedChannels.FirstOrDefault(c => c.Id == mention.ChannelId)?.Type;
-        var isPrivate = channelType is "D" or "G";
-        var isPersonal = mention.IsMention || isPrivate;
+        var badge = NotificationBadgeFor(mention.IsMention, ChannelTypeOf(mention.ChannelId));
 
         var notification = new DesktopNotification
         {
@@ -1926,9 +1921,11 @@ public partial class MainViewModel : ViewModelBase
             Text = text,
             ChannelId = mention.ChannelId,
             PostId = mention.PostId,
-            IsPersonal = isPersonal,
-            PlaysSound = isPersonal || Settings.SoundForAllMessages,
+            Badge = badge,
+            PlaysSound = badge != NotificationBadge.None || Settings.SoundForAllMessages,
             AvatarPath = await NotificationAvatarPathAsync(mention.AuthorId),
+            Initials = initials,
+            AvatarHex = AvatarColorFor(mention.AuthorId),
         };
 
         // Ids, never the title: it names who wrote and where, and a log is
@@ -1945,7 +1942,7 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     private async Task RaiseReactionNotificationAsync(ReactionEventDto reaction)
     {
-        var reactorName = await NotificationDisplayNameAsync(reaction.UserId);
+        var (reactorName, initials) = await NotificationAuthorAsync(reaction.UserId);
         var title = NotificationTitle(reactorName, reaction.ChannelId);
 
         // A server custom emoji stays as its ":shortcode:" here — the
@@ -1965,27 +1962,52 @@ public partial class MainViewModel : ViewModelBase
             Text = text,
             ChannelId = reaction.ChannelId,
             PostId = reaction.PostId,
-            IsPersonal = true,
+            // A reaction is always about the user's own message.
+            Badge = NotificationBadgeFor(isMention: true, ChannelTypeOf(reaction.ChannelId)),
             PlaysSound = true,
             AvatarPath = await NotificationAvatarPathAsync(reaction.UserId),
+            Initials = initials,
+            AvatarHex = AvatarColorFor(reaction.UserId),
         };
 
         CrashLogger.Write("mentions", $"raising a reaction notification for {reaction.PostId}, emoji={reaction.EmojiName}");
         await Dispatcher.UIThread.InvokeAsync(() => NotificationReceived?.Invoke(this, notification));
     }
 
-    /// <summary>Who a notification is about, by name — falling back to a neutral word rather than showing a raw user id.</summary>
-    private async Task<string> NotificationDisplayNameAsync(string userId)
+    /// <summary>
+    /// The pastille on a notification's picture. Every private conversation
+    /// gets the bubble, group ones included, mention or not: the core flags
+    /// mentions, replies in the user's threads and links to their messages,
+    /// and the channel type settles the rest without asking it. Anything else
+    /// the core flagged gets the "@"; an ordinary message, none.
+    /// </summary>
+    internal static NotificationBadge NotificationBadgeFor(bool isMention, string? channelType) =>
+        channelType is "D" or "G" ? NotificationBadge.Private
+        : isMention ? NotificationBadge.Mention
+        : NotificationBadge.None;
+
+    private string? ChannelTypeOf(string channelId) =>
+        _loadedChannels.FirstOrDefault(c => c.Id == channelId)?.Type;
+
+    /// <summary>
+    /// Who a notification is about: their name — falling back to a neutral
+    /// word rather than showing a raw user id — and their initials, drawn when
+    /// they have no picture.
+    /// </summary>
+    private async Task<(string Name, string Initials)> NotificationAuthorAsync(string userId)
     {
         try
         {
-            var users = await _service.GetCachedUsersAsync([userId]);
-            return users.FirstOrDefault()?.DisplayName ?? Loc.S.Someone;
+            var user = (await _service.GetCachedUsersAsync([userId])).FirstOrDefault();
+            if (user is not null)
+            {
+                return (user.DisplayName, user.Initials);
+            }
         }
         catch
         {
-            return Loc.S.Someone;
         }
+        return (Loc.S.Someone, "?");
     }
 
     /// <summary>
