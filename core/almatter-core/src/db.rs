@@ -170,6 +170,7 @@ impl Database {
     /// another program is left alone, since replacing a healthy cache would
     /// lose the unsent messages for nothing.
     fn open_or_replace(path: &Path) -> rusqlite::Result<Self> {
+        forget_old_damaged(path, std::time::SystemTime::now());
         match Self::open(&path.to_string_lossy()) {
             Err(error) if is_damaged_file(&error) => {
                 log("cache", &format!("the cache database is damaged ({error}); starting a new one"));
@@ -1844,10 +1845,47 @@ fn set_damaged_aside(path: &Path) {
             if let Err(e) = std::fs::rename(&from, &to) {
                 log("cache", &format!("could not set {} aside: {e}", from.display()));
                 let _ = std::fs::remove_file(&from);
+            } else {
+                // Dated the day it was set aside, which is what
+                // `forget_old_damaged` counts from: a rename keeps the date
+                // of the last write, which may be long before.
+                let stamped = std::fs::File::options()
+                    .write(true)
+                    .open(&to)
+                    .and_then(|file| file.set_modified(std::time::SystemTime::now()));
+                if let Err(e) = stamped {
+                    log("cache", &format!("could not date {}: {e}", to.display()));
+                }
             }
         }
     }
     let _ = std::fs::remove_file(with_suffix("-shm"));
+}
+
+/// How long a damaged cache set aside is kept. Long enough to look into a
+/// damage reported soon after; past that it is only a copy of private
+/// messages sitting on the disk, since the unsent ones were already carried
+/// over to the new cache and the rest comes back from the server.
+const DAMAGED_KEPT_FOR: std::time::Duration = std::time::Duration::from_secs(7 * 24 * 60 * 60);
+
+/// Deletes the damaged cache set aside next to `path`, with its log, once it
+/// is older than `DAMAGED_KEPT_FOR`. Checked at each start. A file whose date
+/// can't be read is left alone.
+fn forget_old_damaged(path: &Path, now: std::time::SystemTime) {
+    for suffix in [".damaged", ".damaged-wal"] {
+        let mut name = path.as_os_str().to_owned();
+        name.push(suffix);
+        let file = PathBuf::from(name);
+        let Ok(modified) = std::fs::metadata(&file).and_then(|m| m.modified()) else {
+            continue;
+        };
+        if now.duration_since(modified).is_ok_and(|age| age > DAMAGED_KEPT_FOR) {
+            match std::fs::remove_file(&file) {
+                Ok(()) => log("cache", &format!("deleted the damaged cache{suffix} set aside more than 7 days ago")),
+                Err(e) => log("cache", &format!("could not delete the damaged cache{suffix}: {e}")),
+            }
+        }
+    }
 }
 
 /// The folder in use, and why it isn't the intended one if the move away from
@@ -2147,6 +2185,46 @@ mod tests {
         drop(db);
 
         assert_eq!(std::fs::read(dir.join("cache.sqlite3.damaged")).unwrap(), vec![0xA5u8; 8192], "the damaged file is kept aside");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A damaged file set aside is dated that day, not by its last write:
+    /// an old cache that breaks must not be deleted at the very next start.
+    #[test]
+    fn a_damaged_cache_set_aside_is_dated_the_day_it_was() {
+        let dir = empty_test_dir("damaged-dated");
+        let path = dir.join("cache.sqlite3");
+        std::fs::write(&path, vec![0xA5u8; 8192]).unwrap();
+        let long_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(60 * 24 * 60 * 60);
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(long_ago).unwrap();
+
+        drop(Database::open_or_replace(&path).unwrap());
+        drop(Database::open_or_replace(&path).unwrap());
+
+        assert!(dir.join("cache.sqlite3.damaged").exists(), "kept through the next start");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Kept a week, then deleted at the next start: past that it is only a
+    /// copy of private messages on the disk.
+    #[test]
+    fn a_damaged_cache_is_deleted_after_a_week() {
+        let dir = empty_test_dir("damaged-forgotten");
+        let path = dir.join("cache.sqlite3");
+        let set_aside = std::time::SystemTime::now();
+        for name in ["cache.sqlite3.damaged", "cache.sqlite3.damaged-wal"] {
+            std::fs::write(dir.join(name), b"old").unwrap();
+            std::fs::File::options().write(true).open(dir.join(name)).unwrap().set_modified(set_aside).unwrap();
+        }
+        let day = std::time::Duration::from_secs(24 * 60 * 60);
+
+        forget_old_damaged(&path, set_aside + 6 * day);
+        assert!(dir.join("cache.sqlite3.damaged").exists(), "kept within the week");
+        assert!(dir.join("cache.sqlite3.damaged-wal").exists());
+
+        forget_old_damaged(&path, set_aside + 8 * day);
+        assert!(!dir.join("cache.sqlite3.damaged").exists(), "deleted after it");
+        assert!(!dir.join("cache.sqlite3.damaged-wal").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
