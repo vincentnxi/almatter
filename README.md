@@ -22,7 +22,7 @@ desktop app is an Electron wrapper that routinely uses 500–600 MB of memory; A
 aims to do the everyday work — reading, writing, threads, search, notifications — in a
 fraction of that, and to stay usable on older machines.
 
-> **Status: early pre-release (0.27.1).** It is used daily, but expect rough edges.
+> **Status: early pre-release (0.28.0).** It is used daily, but expect rough edges.
 > The interface is available **in English and French**, switchable in the settings.
 
 ## Features
@@ -49,15 +49,16 @@ fraction of that, and to stay usable on older machines.
   connection comes back.
 - **Windows integration** — notifications from the notification area (a message, or a
   reaction someone put on one of yours) — the ones meant for you (mentions, private
-  messages, replies in your threads, links to your messages, reactions) marked 🔔 and the
-  only ones that make a sound, unless you ask for a sound on every message, and no notification at all while your status is "do not disturb" — an unread badge on the taskbar icon, a title bar that
+  messages, replies in your threads, links to your messages, reactions) marked 🔔, with a
+  green @ or speech-bubble badge on the sender's picture, and the only ones that make a sound, unless you ask for a sound on every message, and no notification at all while your status is "do not disturb" — an unread badge on the taskbar icon, a title bar that
   follows the theme.
 - **Appearance** — light and dark themes (or follow Windows), six accent colours, a
   reduced-contrast mode, eight named colour themes (Aube and Crépuscule on a gradient, Salon in
   slate greys, light or dark, Nord, Escale in navy and tangerine, Cardamome, Papier in warm paper and stone greys, Graphite, light with a dark sidebar or dark), message text size set to the half point, a choice
   between the official client's Open Sans, Lato and the system UI font, and between the
   system's emoji and Twemoji, and six tints for the app icon, also shown on notifications. A "new" line marks where the unread messages start, and
-  messages that mention you stand out. The settings open in a window of their own.
+  messages that mention you stand out. The settings open in a window of their own, where
+  you can also change your first name, last name and nickname.
 
 ### Not supported (yet)
 
@@ -252,7 +253,7 @@ de mémoire. Almatter vise à assurer l'usage quotidien — lire, écrire, suivr
 chercher, recevoir les notifications — pour une fraction de cette consommation, et à
 rester utilisable sur des machines anciennes.
 
-> **État : préversion (0.27.1).** Utilisé au quotidien, mais tout n'est pas encore poli.
+> **État : préversion (0.28.0).** Utilisé au quotidien, mais tout n'est pas encore poli.
 > L'interface est disponible **en français et en anglais**, au choix dans les réglages.
 
 ## Fonctionnalités
@@ -284,7 +285,7 @@ rester utilisable sur des machines anciennes.
 - **Intégration à Windows** — notifications depuis la zone de notification (un message,
   ou une réaction que quelqu'un a mise sur l'un des vôtres) — celles qui vous sont
   destinées (mentions, messages privés, réponses dans vos fils, liens vers vos messages,
-  réactions) marquées 🔔 et seules à faire du bruit, sauf si vous demandez un son pour tous les messages, et aucune quand votre statut est « Ne pas déranger » —, pastille de non-lus sur l'icône de
+  réactions) marquées 🔔, avec une pastille verte @ ou bulle sur la photo de l'auteur, et seules à faire du bruit, sauf si vous demandez un son pour tous les messages, et aucune quand votre statut est « Ne pas déranger » —, pastille de non-lus sur l'icône de
   la barre des tâches, barre de titre assortie au thème.
 - **Apparence** — thèmes clair et sombre (ou celui de Windows), six couleurs
   d'accentuation, mode contraste réduit, huit thèmes de couleurs (Aube et Crépuscule en
@@ -292,7 +293,8 @@ rester utilisable sur des machines anciennes.
   messages réglable au demi-point, choix entre Open Sans (la police du client officiel),
   Lato et la police système, entre les émojis du système et Twemoji, et six teintes pour l'icône de l'application, reprises dans les notifications. Une ligne
   « nouveau » marque le début des messages non lus, et les messages qui vous mentionnent
-  ressortent. Les réglages s'ouvrent dans une fenêtre à part.
+  ressortent. Les réglages s'ouvrent dans une fenêtre à part, où vous pouvez aussi
+  changer vos prénom, nom et surnom.
 
 ### Pas encore pris en charge
 
