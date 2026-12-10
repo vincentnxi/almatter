@@ -53,8 +53,8 @@ fraction of that, and to stay usable on older machines.
   green @ or speech-bubble badge on the sender's picture, and the only ones that make a sound, unless you ask for a sound on every message, and no notification at all while your status is "do not disturb" — an unread badge on the taskbar icon, a title bar that
   follows the theme.
 - **Appearance** — light and dark themes (or follow Windows), six accent colours, a
-  reduced-contrast mode, eight named colour themes (Aube and Crépuscule on a gradient, Salon in
-  slate greys, light or dark, Nord, Escale in navy and tangerine, Cardamome, Papier in warm paper and stone greys, Graphite, light with a dark sidebar or dark), message text size set to the half point, a choice
+  reduced-contrast mode, nine named colour themes (Aube and Crépuscule on a gradient, Salon in
+  slate greys, light or dark, Nord, Escale in navy and tangerine, Cardamome, Automne in warm fog greys with a rust, gold or moss accent, Papier in warm paper and stone greys, Graphite, light with a dark sidebar or dark), message text size set to the half point, a choice
   between the official client's Open Sans, Lato and the system UI font, and between the
   system's emoji and Twemoji, and six tints for the app icon, also shown on notifications. A "new" line marks where the unread messages start, and
   messages that mention you stand out. The settings open in a window of their own, where
@@ -288,8 +288,8 @@ rester utilisable sur des machines anciennes.
   réactions) marquées 🔔, avec une pastille verte @ ou bulle sur la photo de l'auteur, et seules à faire du bruit, sauf si vous demandez un son pour tous les messages, et aucune quand votre statut est « Ne pas déranger » —, pastille de non-lus sur l'icône de
   la barre des tâches, barre de titre assortie au thème.
 - **Apparence** — thèmes clair et sombre (ou celui de Windows), six couleurs
-  d'accentuation, mode contraste réduit, huit thèmes de couleurs (Aube et Crépuscule en
-  dégradé, Salon en gris ardoise, clair ou sombre, Nord, Escale en bleu marine et mandarine, Cardamome, Papier en gris chauds de papier et de pierre, Graphite, clair à colonne sombre ou sombre), taille du texte des
+  d'accentuation, mode contraste réduit, neuf thèmes de couleurs (Aube et Crépuscule en
+  dégradé, Salon en gris ardoise, clair ou sombre, Nord, Escale en bleu marine et mandarine, Cardamome, Automne en gris chauds de brume avec un accent rouille, or ou mousse, Papier en gris chauds de papier et de pierre, Graphite, clair à colonne sombre ou sombre), taille du texte des
   messages réglable au demi-point, choix entre Open Sans (la police du client officiel),
   Lato et la police système, entre les émojis du système et Twemoji, et six teintes pour l'icône de l'application, reprises dans les notifications. Une ligne
   « nouveau » marque le début des messages non lus, et les messages qui vous mentionnent

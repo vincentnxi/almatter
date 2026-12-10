@@ -47,6 +47,10 @@ internal static class SettingsStore
         {
             settings.NamedTheme = AppNamedTheme.Papier;
         }
+
+        // A number this version has no colours for (hand edit, newer
+        // version) goes back to the default rather than being kept around.
+        settings.AutumnAccent = AutumnAccents.Known(settings.AutumnAccent);
     }
 
     /// <summary>The number Crème was saved under, before Papier replaced it.</summary>

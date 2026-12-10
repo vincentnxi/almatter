@@ -50,6 +50,13 @@ public sealed record NamedPalette
     /// </summary>
     public string? SelectedRow { get; init; }
     public string? SelectedInk { get; init; }
+
+    /// <summary>
+    /// The accent as text (links, mentions), for a palette whose accent is
+    /// fine as a surface but too dark to read as text on its ground. Null
+    /// when the accent reads as it is.
+    /// </summary>
+    public string? AccentText { get; init; }
 }
 
 /// <summary>
@@ -60,6 +67,11 @@ public sealed record NamedPalette
 /// well: see licenses/README.md. The values are copied by hand rather than
 /// read from a JSON file at startup, so there is no file to parse and
 /// nothing a user's disk can feed in.
+///
+/// Automne's ground and text come from Miasma by xero
+/// (https://github.com/xero/miasma.nvim, CC0: public domain, no conditions);
+/// its danger red and the shades that make its accents readable are
+/// Almatter's own.
 ///
 /// The others (the gradient pair Aube and Crépuscule, Escale, Cardamome, Papier)
 /// were designed for Almatter, from scratch, and are under the app's own
@@ -145,9 +157,37 @@ public static class NamedThemes
             Accent = "#9e4f33", OnAccent = "#faf9f6", Danger = "#a8382b", Warning = "#a86a00", Online = "#3d7a4c",
             SelectedRow = "#f3f1ec", SelectedInk = "#252420",
         },
+        // Miasma's fog: ground #222222 and text #C2C2B0 as they are, a
+        // darker sidebar, warm greys in between. The accent here is Rouille,
+        // the default; WithAutumnAccent swaps in the user's choice.
+        // On the conversation: text 8,8:1, secondary 6,5:1, dim 5,2:1
+        // (4,7:1 in the composer). Miasma has no true red (its "red" is a
+        // brown), so the danger red is a fallen-leaf one of ours. The
+        // selected row is a warm brown-grey with Miasma's wheat as its ink,
+        // 7,6:1, whatever the accent.
+        new()
+        {
+            Id = AppNamedTheme.Automne, Name = "Automne", IsDark = true,
+            Window = "#222222", Panel = "#1a1a19", Surface = "#2a2a28", SurfaceHover = "#32322f", SurfaceActive = "#3d3d38",
+            Outline = "#33332f", Text = "#c2c2b0", Secondary = "#a6a696", Dim = "#949485",
+            Accent = "#BB7744", OnAccent = "#1A1A19", AccentText = "#D08A5A",
+            Danger = "#d67a5e", Warning = "#c9a554", Online = "#7fa67f",
+            SelectedRow = "#33302a", SelectedInk = "#d7c483",
+        },
     ];
 
     /// <summary>The palette for a saved choice, or null for None and for any number this version does not know.</summary>
     public static NamedPalette? Find(AppNamedTheme id) =>
         id == AppNamedTheme.None ? null : All.FirstOrDefault(p => p.Id == id);
+
+    /// <summary>Automne with the user's accent; any other palette as it is.</summary>
+    public static NamedPalette WithAutumnAccent(NamedPalette palette, AutumnAccent accent)
+    {
+        if (palette.Id != AppNamedTheme.Automne)
+        {
+            return palette;
+        }
+        var (fill, onFill, text) = AutumnAccents.Colors(AutumnAccents.Known(accent));
+        return palette with { Accent = fill, OnAccent = onFill, AccentText = text };
+    }
 }

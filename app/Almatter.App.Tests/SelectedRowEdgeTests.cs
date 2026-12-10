@@ -24,6 +24,7 @@ public class SelectedRowEdgeTests
     [InlineData(AppThemeMode.Dark, AppNamedTheme.Graphite, FaintCatch)]
     [InlineData(AppThemeMode.Dark, AppNamedTheme.None, FaintCatch)]
     [InlineData(AppThemeMode.Dark, AppNamedTheme.Aube, FaintCatch)]
+    [InlineData(AppThemeMode.Dark, AppNamedTheme.Automne, FaintCatch)]
     public void TopEdgeFollowsTheLight(AppThemeMode mode, AppNamedTheme named, string expectedTop)
     {
         var theme = ThemeDefinition.Resolve(mode, mode == AppThemeMode.Dark, named: named);

@@ -28,3 +28,8 @@ Bundled third-party assets keep their own licences, reproduced here:
   fastframe-theme (https://github.com/crmne/fastframe) and the original
   scheme it adapts, both MIT. No file of theirs is shipped: the values are
   copied into `app/Almatter.App/Models/NamedThemes.cs`.
+
+No file is needed for the Automne theme: its ground and text colours come
+from Miasma by xero (https://github.com/xero/miasma.nvim), dedicated to the
+public domain under CC0 1.0, which asks for nothing. It is credited all the
+same, in `app/Almatter.App/Models/NamedThemes.cs`.

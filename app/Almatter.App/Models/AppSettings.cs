@@ -123,6 +123,10 @@ public sealed partial class AppSettings : ObservableObject
     [ObservableProperty]
     public partial AppNamedTheme NamedTheme { get; set; } = AppNamedTheme.None;
 
+    /// <summary>The Automne theme's accent, rust unless changed. Only that theme reads it.</summary>
+    [ObservableProperty]
+    public partial AutumnAccent AutumnAccent { get; set; } = AutumnAccent.Rouille;
+
     /// <summary>Called after the palette changes so the ticked boxes of the settings panel take the new accent.</summary>
     public void RefreshColors()
     {

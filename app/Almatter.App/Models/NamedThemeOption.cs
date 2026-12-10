@@ -52,10 +52,12 @@ public sealed partial class NamedThemeOption : ObservableObject
     /// contrast settings, for the "Almatter" and "Salon" rows. dots; the other
     /// rows ignore it.
     /// </summary>
-    public void RefreshColors(ThemeDefinition almatterPalette)
+    public void RefreshColors(ThemeDefinition almatterPalette, AutumnAccent autumnAccent = AutumnAccent.Rouille)
     {
-        if (Palette is { } p)
+        if (Palette is { } palette)
         {
+            // Automne's accent dot shows the accent the user picked for it.
+            var p = NamedThemes.WithAutumnAccent(palette, autumnAccent);
             // A gradient theme's dot shows its gradient, top to bottom.
             GroundDot = ColorTokens.Ground(ThemeDefinition.FromPalette(p));
             TextDot = ColorTokens.Solid(p.Text);

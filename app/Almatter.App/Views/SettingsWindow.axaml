@@ -343,6 +343,32 @@
                         </Popup>
                     </StackPanel>
 
+                    <!-- Automne's own accents, in its place while that
+                         theme is in force. -->
+                    <StackPanel Spacing="8" IsVisible="{Binding IsAutumnThemeActive}">
+                        <TextBlock Classes="setting-label" Text="{Binding T.AccentLabel, Source={x:Static loc:Loc.Instance}}" />
+                        <ItemsControl ItemsSource="{Binding AutumnAccentOptions}" Margin="-1,0,0,0">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="4" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="models:AutumnAccentOption">
+                                    <Button Classes="swatch-button" Width="30" Height="30" ToolTip.Tip="{Binding Name}"
+                                            AutomationProperties.Name="{Binding Name}"
+                                            Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).SetAutumnAccentCommand}"
+                                            CommandParameter="{Binding Accent}">
+                                        <Panel>
+                                            <Ellipse Width="28" Height="28" Stroke="{Binding RingBrush}" StrokeThickness="2" />
+                                            <Ellipse Width="18" Height="18" Fill="{Binding SwatchBrush}" />
+                                        </Panel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
                     <!-- Only the settings the chosen theme actually uses are
                          shown: all of them for Almatter's own palette, mode
                          and contrast for Salon, contrast alone for Graphite, none for a

@@ -96,6 +96,61 @@ public class NamedThemeTests
         }
     }
 
+    // Automne with each of its three accents: every text colour on every
+    // ground it is drawn on, as ThemeDefinition and its sidebar resolve them.
+    [Theory]
+    [InlineData(AutumnAccent.Rouille)]
+    [InlineData(AutumnAccent.Or)]
+    [InlineData(AutumnAccent.Mousse)]
+    public void AutomneTextIsReadable(AutumnAccent accent)
+    {
+        var t = ThemeDefinition.Resolve(AppThemeMode.Light, false, named: AppNamedTheme.Automne, autumnAccent: accent);
+        var s = t.Sidebar!;
+        var link = t.AccentDeepHex ?? t.AccentHex;
+        (string Fore, string Back, string What)[] pairs =
+        [
+            (t.TextPrimary, t.BgApp, "text"),
+            (t.TextSecondary, t.BgApp, "secondary"),
+            (t.TextTertiary, t.BgApp, "tertiary"),
+            (t.TextTertiary, t.BgRail, "tertiary in the composer"),
+            (t.TextTertiary, t.CardBg, "tertiary on a card"),
+            (link, t.BgApp, "links"),
+            (link, t.BgRail, "links in the composer"),
+            (link, t.CardBg, "links on a card"),
+            (t.OnAccentHex, t.AccentHex, "on the accent"),
+            (t.DangerHex, t.BgApp, "danger"),
+            (s.TextPrimary, s.Bg, "sidebar text"),
+            (s.TextSecondary, s.Bg, "sidebar secondary"),
+            (s.TextTertiary, s.Bg, "sidebar tertiary"),
+            (s.TextTertiary, s.Hover, "tertiary on a hovered row"),
+            (s.AccentInk, s.AccentSoft, "selected row"),
+        ];
+        foreach (var (fore, back, what) in pairs)
+        {
+            Assert.True(Contrast(fore, back) >= 4.5, $"{accent}, {what}: {Contrast(fore, back):0.00}:1");
+        }
+        Assert.True(t.IsDark);
+    }
+
+    [Fact]
+    public void AutomneTakesTheChosenAccentAndOnlyAutomneDoes()
+    {
+        var gold = ThemeDefinition.Resolve(AppThemeMode.Dark, true, named: AppNamedTheme.Automne, autumnAccent: AutumnAccent.Or);
+        Assert.Equal("#C9A554", gold.AccentHex);
+        var rust = ThemeDefinition.Resolve(AppThemeMode.Dark, true, named: AppNamedTheme.Automne);
+        Assert.Equal("#BB7744", rust.AccentHex);
+        var nord = ThemeDefinition.Resolve(AppThemeMode.Dark, true, named: AppNamedTheme.Nord, autumnAccent: AutumnAccent.Mousse);
+        Assert.Equal("#81a1c1", nord.AccentHex);
+    }
+
+    [Fact]
+    public void AnUnknownAutumnAccentFallsBackToRust()
+    {
+        var settings = new AppSettings { AutumnAccent = (AutumnAccent)99 };
+        SettingsStore.Upgrade(settings);
+        Assert.Equal(AutumnAccent.Rouille, settings.AutumnAccent);
+    }
+
     private static string Pick(NamedPalette p, string name) => name switch
     {
         "Text" => p.Text,

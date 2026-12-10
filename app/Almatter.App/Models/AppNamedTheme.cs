@@ -49,4 +49,11 @@ public enum AppNamedTheme
     /// palette, in <see cref="NamedThemes.All"/>. Took Crème's place.
     /// </summary>
     Papier = 17,
+
+    /// <summary>
+    /// Warm fog greys from the Miasma palette, with an accent the user picks
+    /// among rust, gold and moss (<see cref="AutumnAccent"/>). A fixed dark
+    /// palette, in <see cref="NamedThemes.All"/>.
+    /// </summary>
+    Automne = 18,
 }

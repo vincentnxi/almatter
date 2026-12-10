@@ -346,14 +346,15 @@ public sealed record ThemeDefinition
         bool systemPrefersDark,
         bool reducedContrast = false,
         AppAccent accent = AppAccent.Blue,
-        AppNamedTheme named = AppNamedTheme.None)
+        AppNamedTheme named = AppNamedTheme.None,
+        AutumnAccent autumnAccent = AutumnAccent.Rouille)
     {
         // A named theme decides everything on its own: the mode, the accent
         // and the softening are left out, not lost — they are still saved,
         // and apply again once the choice goes back to None.
         if (NamedThemes.Find(named) is { } palette)
         {
-            return FromPalette(palette);
+            return FromPalette(NamedThemes.WithAutumnAccent(palette, autumnAccent));
         }
 
         var dark = mode switch
@@ -454,6 +455,7 @@ public sealed record ThemeDefinition
             RowRadius = basis.RowRadius,
             GroundTopHex = p.GroundTop,
             GroundBottomHex = p.GroundBottom,
+            AccentDeepHex = p.AccentText,
             Sidebar = sidebar,
         };
     }

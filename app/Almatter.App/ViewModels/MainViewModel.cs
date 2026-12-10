@@ -1020,8 +1020,16 @@ public partial class MainViewModel : ViewModelBase
         AppNamedTheme.Nord,
         AppNamedTheme.Escale,
         AppNamedTheme.Cardamome,
+        AppNamedTheme.Automne,
         AppNamedTheme.Papier,
     ];
+
+    /// <summary>The Automne theme's accent swatches, shown only while that theme is in force.</summary>
+    public ObservableCollection<AutumnAccentOption> AutumnAccentOptions { get; } =
+        [.. AutumnAccents.All.Select(accent => new AutumnAccentOption { Accent = accent })];
+
+    /// <summary>Automne is the theme: a fixed palette, but with its own choice of accent.</summary>
+    public bool IsAutumnThemeActive => Settings.NamedTheme == AppNamedTheme.Automne;
 
     /// <summary>Whether the theme menu under the THÈME heading is dropped down.</summary>
     [ObservableProperty]
@@ -1067,7 +1075,8 @@ public partial class MainViewModel : ViewModelBase
         NamedThemeOptions.FirstOrDefault(o => o.IsSelected) ?? NamedThemeOptions[0];
 
     public string NamedThemeHint =>
-        IsNamedThemeActive ? Loc.S.ThemeHintActive(CurrentNamedThemeOption.Name)
+        IsAutumnThemeActive ? Loc.S.ThemeHintAutumn
+        : IsNamedThemeActive ? Loc.S.ThemeHintActive(CurrentNamedThemeOption.Name)
         : IsSalonThemeActive ? Loc.S.ThemeHintSalon
         : IsGraphiteThemeActive ? Loc.S.ThemeHintGraphite
         : Loc.S.ThemeHintNone;
@@ -1200,7 +1209,7 @@ public partial class MainViewModel : ViewModelBase
         Settings.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(AppSettings.ThemeMode) or nameof(AppSettings.ReducedContrast) or nameof(AppSettings.Accent)
-                or nameof(AppSettings.NamedTheme))
+                or nameof(AppSettings.NamedTheme) or nameof(AppSettings.AutumnAccent))
             {
                 ApplyTheme();
             }
@@ -5569,6 +5578,9 @@ public partial class MainViewModel : ViewModelBase
     private void SetAccent(AppAccent accent) => Settings.Accent = accent;
 
     [RelayCommand]
+    private void SetAutumnAccent(AutumnAccent accent) => Settings.AutumnAccent = AutumnAccents.Known(accent);
+
+    [RelayCommand]
     private void SetAppIconTint(AppIconTint tint) => Settings.AppIconTint = tint;
 
     private void RefreshAppIconTintSelection()
@@ -5636,6 +5648,10 @@ public partial class MainViewModel : ViewModelBase
             option.RefreshLanguage();
         }
         foreach (var option in AccentOptions)
+        {
+            option.RefreshLanguage();
+        }
+        foreach (var option in AutumnAccentOptions)
         {
             option.RefreshLanguage();
         }
@@ -5721,7 +5737,7 @@ public partial class MainViewModel : ViewModelBase
     private void ApplyTheme()
     {
         ColorTokens.ApplyTheme(
-            ThemeDefinition.Resolve(Settings.ThemeMode, SystemTheme.PrefersDark, Settings.ReducedContrast, Settings.Accent, Settings.NamedTheme));
+            ThemeDefinition.Resolve(Settings.ThemeMode, SystemTheme.PrefersDark, Settings.ReducedContrast, Settings.Accent, Settings.NamedTheme, Settings.AutumnAccent));
 
         foreach (var option in ThemeOptions)
         {
@@ -5737,6 +5753,11 @@ public partial class MainViewModel : ViewModelBase
         foreach (var option in AppIconTintOptions)
         {
             option.RefreshColors();
+        }
+        var autumnAccent = AutumnAccents.Known(Settings.AutumnAccent);
+        foreach (var option in AutumnAccentOptions)
+        {
+            option.IsSelected = option.Accent == autumnAccent;
         }
         Settings.RefreshColors();
 
@@ -5756,8 +5777,9 @@ public partial class MainViewModel : ViewModelBase
                 AppNamedTheme.Salon => salonPalette,
                 AppNamedTheme.Graphite => graphitePalette,
                 _ => almatterPalette,
-            });
+            }, autumnAccent);
         }
+        OnPropertyChanged(nameof(IsAutumnThemeActive));
         OnPropertyChanged(nameof(IsNamedThemeActive));
         OnPropertyChanged(nameof(IsSalonThemeActive));
         OnPropertyChanged(nameof(IsGraphiteThemeActive));
