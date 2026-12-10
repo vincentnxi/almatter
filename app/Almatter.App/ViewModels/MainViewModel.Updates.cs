@@ -71,6 +71,10 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(UpdateBannerDetail));
         OnPropertyChanged(nameof(UpdateRestartText));
         OnPropertyChanged(nameof(CanRestartToUpdate));
+        OnPropertyChanged(nameof(UpdateCheckStatusText));
+        OnPropertyChanged(nameof(HasUpdateCheckStatus));
+        OnPropertyChanged(nameof(HasUpdateInstallFailed));
+        OnPropertyChanged(nameof(UpdateInstallFailedText));
     }
 
     partial void OnAvailableUpdateChanged(NewerReleaseDto? value)
@@ -168,7 +172,16 @@ public partial class MainViewModel
         : IsUpdateReady ? Loc.S.UpdateReady(update.Version)
         : Loc.S.UpdateAvailable(update.Version);
 
-    public string UpdateBannerDetail => _updateInstallFailed ? Loc.S.UpdateInstallFailed : Loc.S.UpdateYouHave(AppVersion);
+    public string UpdateBannerDetail => Loc.S.UpdateYouHave(AppVersion);
+
+    /// <summary>
+    /// The installer could not be run after all. Shown on a line of its own,
+    /// in the alert colour, in the banner and the settings: in the banner's
+    /// ink it read as one more line of news, and the click seemed to do nothing.
+    /// </summary>
+    public bool HasUpdateInstallFailed => _updateInstallFailed && AvailableUpdate is not null;
+
+    public string UpdateInstallFailedText => HasUpdateInstallFailed ? Loc.S.UpdateInstallFailed : "";
 
     public string InstalledVersionText => Loc.S.InstalledVersion(AppVersion);
 
@@ -176,24 +189,29 @@ public partial class MainViewModel
 
     private UpdateCheckOutcome _updateCheckOutcome;
 
-    /// <summary>The line under "Vérifier maintenant", for a check the user asked for. Empty otherwise.</summary>
+    /// <summary>
+    /// The line under "Vérifier maintenant": a check the user asked for, or,
+    /// whenever the banner is up, the banner's own news ("disponible", then
+    /// "prête"). Empty otherwise.
+    /// </summary>
     public string UpdateCheckStatusText => _updateCheckOutcome switch
     {
         UpdateCheckOutcome.Checking => Loc.S.UpdateChecking,
+        _ when AvailableUpdate is not null => UpdateBannerTitle,
         UpdateCheckOutcome.UpToDate => Loc.S.UpdateUpToDate,
         UpdateCheckOutcome.Failed => Loc.S.UpdateCheckFailed,
-        UpdateCheckOutcome.Found when AvailableUpdate is { } update => Loc.S.UpdateAvailable(update.Version),
         _ => "",
     };
 
     public bool HasUpdateCheckStatus => UpdateCheckStatusText.Length > 0;
 
     /// <summary>
-    /// The "View on GitHub" link next to that line, once a check the user
-    /// asked for has found a newer version. Goes with the banner: skipping or
-    /// closing it there takes the link away here too.
+    /// The banner's buttons, repeated under that line so that an update can
+    /// be installed from the settings without going back to the main
+    /// window. They go with the banner: skipping or closing it there takes
+    /// them away here too.
     /// </summary>
-    public bool ShowUpdateCheckLink => _updateCheckOutcome == UpdateCheckOutcome.Found && AvailableUpdate is not null;
+    public bool ShowUpdateCheckLink => AvailableUpdate is not null && _updateCheckOutcome != UpdateCheckOutcome.Checking;
 
     /// <summary>The version whose banner was closed with the cross: hidden until the next launch, or until a later version.</summary>
     private string? _updateDismissedVersion;
@@ -306,6 +324,7 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(InstalledVersionText));
         OnPropertyChanged(nameof(UpdateCheckStatusText));
         OnPropertyChanged(nameof(UpdateRestartText));
+        OnPropertyChanged(nameof(UpdateInstallFailedText));
     }
 
     [RelayCommand]

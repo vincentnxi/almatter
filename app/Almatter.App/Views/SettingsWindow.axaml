@@ -697,13 +697,32 @@
                                 </Border>
                             </Button>
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding HasUpdateCheckStatus}">
-                            <TextBlock Classes="setting-hint" Text="{Binding UpdateCheckStatusText}" VerticalAlignment="Center" />
-                            <!-- Same page as the banner's button: the release on GitHub. -->
-                            <Button Classes="row-button" Cursor="Hand" VerticalAlignment="Center"
-                                    IsVisible="{Binding ShowUpdateCheckLink}" Command="{Binding OpenUpdatePageCommand}">
+                        <TextBlock Classes="setting-hint" Text="{Binding UpdateCheckStatusText}" IsVisible="{Binding HasUpdateCheckStatus}" />
+                        <!-- The installer could not be run: in the alert colour, not the hint's grey. -->
+                        <TextBlock TextWrapping="Wrap" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource DangerBrush}"
+                                   Text="{Binding UpdateInstallFailedText}" IsVisible="{Binding HasUpdateInstallFailed}" />
+                        <!-- The banner's choices, so an update found from here is
+                             installed from here: restart once the installer is
+                             downloaded and checked, the release on GitHub before
+                             that, and skipping this version either way. -->
+                        <StackPanel Orientation="Horizontal" Spacing="14" IsVisible="{Binding ShowUpdateCheckLink}">
+                            <Button Classes="row-button" VerticalAlignment="Center" IsVisible="{Binding IsUpdateReady}"
+                                    Command="{Binding RestartToUpdateCommand}" IsEnabled="{Binding CanRestartToUpdate}">
+                                <Border Background="{DynamicResource AccentBrush}" CornerRadius="{DynamicResource SurfaceRadiusValue}" Padding="12,5">
+                                    <TextBlock Text="{Binding UpdateRestartText}" Foreground="{DynamicResource OnAccentBrush}" FontSize="12.5" />
+                                </Border>
+                            </Button>
+                            <Button Classes="row-button" Cursor="Hand" VerticalAlignment="Center" IsVisible="{Binding IsUpdateReady}" Command="{Binding OpenUpdatePageCommand}">
+                                <TextBlock Text="{Binding T.UpdateWhatsNew, Source={x:Static loc:Loc.Instance}}"
+                                           Foreground="{DynamicResource AccentInkBrush}" TextDecorations="Underline" FontSize="12.5" />
+                            </Button>
+                            <Button Classes="row-button" Cursor="Hand" VerticalAlignment="Center" IsVisible="{Binding IsUpdateNotReady}" Command="{Binding OpenUpdatePageCommand}">
                                 <TextBlock Text="{Binding T.UpdateOpenPage, Source={x:Static loc:Loc.Instance}}"
                                            Foreground="{DynamicResource AccentInkBrush}" TextDecorations="Underline" FontSize="12.5" />
+                            </Button>
+                            <Button Classes="row-button" Cursor="Hand" VerticalAlignment="Center" Command="{Binding SkipUpdateCommand}">
+                                <TextBlock Text="{Binding T.UpdateSkip, Source={x:Static loc:Loc.Instance}}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" TextDecorations="Underline" FontSize="12.5" />
                             </Button>
                         </StackPanel>
                     </StackPanel>

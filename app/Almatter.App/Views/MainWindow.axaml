@@ -872,9 +872,14 @@
                     <Path Grid.Column="0" Data="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19z M12 7v8.5 M8.5 12l3.5 3.5 3.5-3.5"
                           Stroke="{DynamicResource AccentInkBrush}" StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round"
                           Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Margin="10,0" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource AccentInkBrush}">
-                        <Run Text="{Binding UpdateBannerTitle}" FontWeight="SemiBold" /><Run Text=" " /><Run Text="{Binding UpdateBannerDetail}" />
-                    </TextBlock>
+                    <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource AccentInkBrush}">
+                            <Run Text="{Binding UpdateBannerTitle}" FontWeight="SemiBold" /><Run Text=" " /><Run Text="{Binding UpdateBannerDetail}" />
+                        </TextBlock>
+                        <!-- The installer could not be run: a line of its own, in the alert colour. -->
+                        <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource DangerBrush}"
+                                   Text="{Binding UpdateInstallFailedText}" IsVisible="{Binding HasUpdateInstallFailed}" />
+                    </StackPanel>
                     <!-- Installer downloaded and its signature checked: one
                          click installs it and brings Almatter back, and the
                          release notes move to a plain link beside it. -->
