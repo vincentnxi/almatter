@@ -119,6 +119,12 @@ internal static class ThemeResources
         resources["RaisedShadow"] = !shadows ? default
             : BoxShadows.Parse(theme.IsDark ? "0 1 3 0 #66000000" : "0 1 3 0 #1F101114");
         resources["RowRadiusValue"] = new CornerRadius(theme.RowRadius);
+        // The same rounding for what sits inside a row-rounded card: the
+        // accent edge down a quoted message's left side, and a link
+        // preview's picture at the bottom, inside its 1 px border.
+        resources["RowLeftRadiusValue"] = new CornerRadius(theme.RowRadius, 0, 0, theme.RowRadius);
+        var inner = System.Math.Max(0, theme.RowRadius - 1);
+        resources["RowInnerBottomRadiusValue"] = new CornerRadius(0, 0, inner, inner);
         resources["SurfaceRadiusValue"] = new CornerRadius(theme.SurfaceRadius);
 
         // On Windows the main window has no title bar at all: the sidebar

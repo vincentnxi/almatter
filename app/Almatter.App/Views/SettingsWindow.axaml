@@ -139,7 +139,7 @@
             <Setter Property="Background" Value="{DynamicResource BgPanelBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource DividerStrongBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="{DynamicResource SurfaceRadiusValue}" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RowRadiusValue}" />
             <Setter Property="Padding" Value="3" />
         </Style>
         <Style Selector="Border.segment">
@@ -311,7 +311,7 @@
                         <Popup IsOpen="{Binding IsThemeMenuOpen, Mode=TwoWay}" PlacementTarget="{Binding #NamedThemeButton}" Placement="Bottom"
                                VerticalOffset="4" IsLightDismissEnabled="True" Width="{Binding #NamedThemeButton.Bounds.Width}">
                             <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                                    CornerRadius="{DynamicResource SurfaceRadiusValue}" Padding="4">
+                                    CornerRadius="{DynamicResource RowRadiusValue}" Padding="4">
                                 <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                     <ItemsControl ItemsSource="{Binding NamedThemeOptions}">
                                         <ItemsControl.ItemsPanel>

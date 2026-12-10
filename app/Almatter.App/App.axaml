@@ -42,6 +42,8 @@
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <Thickness x:Key="MenuFlyoutScrollerMargin">0,2</Thickness>
+            <!-- For the menus' corners until a window's own value (ThemeResources) is found. -->
+            <CornerRadius x:Key="RowRadiusValue">6</CornerRadius>
         </ResourceDictionary>
     </Application.Resources>
 
@@ -61,13 +63,13 @@
         <!-- The system's own menu typeface instead of the one chosen for
              messages. Anywhere but Windows, the platform default. -->
         <Style Selector="MenuFlyoutPresenter">
-            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RowRadiusValue}" />
             <Setter Property="FontSize" Value="14" />
             <Setter Property="FontFamily" Value="{OnPlatform Default='$Default', Windows='Segoe UI Variable Text, Segoe UI', x:TypeArguments=FontFamily}" />
         </Style>
         <!-- Rows inset from the menu's edge, with a rounded hover tint. -->
         <Style Selector="MenuFlyoutPresenter MenuItem">
-            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RowRadiusValue}" />
             <Setter Property="Margin" Value="4,2" />
             <Setter Property="Padding" Value="11,7,11,8" />
         </Style>
