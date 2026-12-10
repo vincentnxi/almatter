@@ -591,7 +591,7 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
             .map(|posts| {
                 cache_write(db, |cache| {
                     for post in &posts {
-                        cache.upsert_post(post)?;
+                        cache.upsert_island_post(post)?;
                     }
                     Ok(())
                 });
@@ -665,7 +665,7 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                     // has to lose its flag by omission.
                     cache.clear_pinned_for_channel(&channel_id)?;
                     for post in &posts {
-                        cache.upsert_post(post)?;
+                        cache.upsert_island_post(post)?;
                     }
                     Ok(())
                 });
@@ -922,7 +922,7 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
             .map(|posts| {
                 cache_write(db, |cache| {
                     for post in &posts {
-                        cache.upsert_post(post)?;
+                        cache.upsert_island_post(post)?;
                     }
                     Ok(())
                 });
@@ -936,7 +936,7 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
             .map(|posts| {
                 cache_write(db, |cache| {
                     for post in &posts {
-                        cache.upsert_post(post)?;
+                        cache.upsert_island_post(post)?;
                     }
                     Ok(())
                 });
@@ -1392,9 +1392,43 @@ pub(crate) async fn fetch_older_posts(
 
     let (older, more) = client.get_posts_before(channel_id, &oldest_id, OLDER_PAGE).await.map_err(error_text)?;
     let at_start = !more || older.is_empty();
+    if !lay_down_older_page(db, channel_id, from, &oldest_id, &older, at_start) {
+        // The history moved while the page was out: nothing to add above it.
+        return Ok((Vec::new(), false));
+    }
+    Ok((older, at_start))
+}
+
+/// Writes a page fetched by `fetch_older_posts` into the cache, as the start
+/// of the channel's history if that history still starts where it did when
+/// the page was asked for (`from`, `oldest_id`). True if it did.
+///
+/// It may not: while the page was out, opening the channel can find a hole
+/// too long to fill and forget everything before it. The page then lies
+/// above that hole, and taken as history it brought the forgotten stretch
+/// back with nothing to show the gap. It is kept as an island instead.
+fn lay_down_older_page(
+    db: &Mutex<Database>,
+    channel_id: &str,
+    from: Option<i64>,
+    oldest_id: &str,
+    older: &[crate::models::Post],
+    at_start: bool,
+) -> bool {
+    let mut laid_as_history = false;
     cache_write(db, |cache| {
-        for post in &older {
-            cache.upsert_post(post)?;
+        let unchanged = cache.history_from(channel_id)? == from
+            && cache.oldest_shown_post_id(channel_id)?.as_deref() == Some(oldest_id);
+        for post in older {
+            if unchanged {
+                cache.upsert_post(post)?;
+            } else {
+                cache.upsert_island_post(post)?;
+            }
+        }
+        if !unchanged {
+            crate::db::log("cache", &format!("channel {channel_id}'s history moved while older messages were fetched; kept them aside"));
+            return Ok(());
         }
         let start = if at_start { Some(0) } else { older.iter().map(|p| p.create_at).min() };
         if let Some(start) = start {
@@ -1402,9 +1436,10 @@ pub(crate) async fn fetch_older_posts(
                 cache.set_history_from(channel_id, start)?;
             }
         }
+        laid_as_history = true;
         Ok(())
     });
-    Ok((older, at_start))
+    laid_as_history
 }
 
 /// How the messages just fetched meet the channel's cached history — what
@@ -1581,7 +1616,7 @@ async fn refetch_post_into_cache(
     post_id: &str,
 ) -> Result<Value, String> {
     let post = client.get_post(post_id).await.map_err(|e| e.to_string())?;
-    cache_write(db, |cache| cache.upsert_post(&post));
+    cache_write(db, |cache| cache.upsert_island_post(&post));
     Ok(json!({ "post": post }))
 }
 
@@ -2437,8 +2472,10 @@ mod tests {
         assert!(response.contains(r#""ok":true"#));
         assert!(response.contains("+1"));
 
-        let cached = db.lock().unwrap().cached_posts_for_channel("c1").unwrap();
-        assert_eq!(cached[0].metadata.reactions.len(), 1);
+        // Read on its own: a message refetched alone is an island until a
+        // channel page brings it in (see upsert_island_post).
+        let cached = db.lock().unwrap().cached_thread_posts("p1").unwrap().remove(0);
+        assert_eq!(cached.metadata.reactions.len(), 1);
     }
 
     #[tokio::test]
@@ -2993,6 +3030,92 @@ mod tests {
         assert!(cached.iter().all(|&i| i >= 100), "the messages from before the hole are gone");
         assert_eq!(cached.last(), Some(&2_999));
         assert!(cached.windows(2).all(|w| w[1] == w[0] + 1), "what is left has no hole");
+    }
+
+    /// Messages cached on their own — a search result's surroundings, a
+    /// thread opened from a notification — posted while the app could not
+    /// hear the channel, as a search, a jump or a thread would cache them.
+    fn cache_island(db: &Mutex<Database>, channel: &str, indexes: std::ops::Range<usize>) {
+        for i in indexes {
+            db.lock()
+                .unwrap()
+                .upsert_island_post(&crate::models::Post {
+                    id: format!("p{i}"),
+                    channel_id: channel.into(),
+                    root_id: "".into(),
+                    user_id: "u1".into(),
+                    message: format!("message {i}"),
+                    create_at: history_time(i),
+                    reply_count: 0,
+                    edit_at: 0,
+                    is_pinned: false,
+                    metadata: Default::default(),
+                })
+                .unwrap();
+        }
+    }
+
+    /// An island in the middle of the missed stretch is no history: filling
+    /// back to it left a hole between it and what the cache held before.
+    #[tokio::test]
+    async fn get_posts_fills_past_messages_cached_on_their_own_in_the_hole() {
+        let db = db_with_history("gap-island", 0, 100);
+        cache_island(db, "gap-island", 250..260);
+        let (server, _) = serve_history("gap-island", 400).await;
+        let get_posts = format!(r#"{{"command":"get_posts","base_url":"{}","token":"tok","channel_id":"gap-island"}}"#, server.uri());
+
+        let response = dispatch(&get_posts, db).await;
+        assert!(response.contains(r#""ok":true"#), "{response}");
+        assert_eq!(cached_indexes(db, "gap-island"), (0..400).collect::<Vec<_>>(), "every message, with no hole");
+    }
+
+    /// An island overlapping the newest page made the page look as if it
+    /// reached the cache, so nothing older was fetched at all.
+    #[tokio::test]
+    async fn get_posts_does_not_take_an_island_in_the_newest_page_for_the_cache() {
+        let db = db_with_history("gap-overlap", 0, 100);
+        cache_island(db, "gap-overlap", 330..350);
+        let (server, _) = serve_history("gap-overlap", 400).await;
+        let get_posts = format!(r#"{{"command":"get_posts","base_url":"{}","token":"tok","channel_id":"gap-overlap"}}"#, server.uri());
+
+        let response = dispatch(&get_posts, db).await;
+        assert!(response.contains(r#""ok":true"#), "{response}");
+        assert_eq!(cached_indexes(db, "gap-overlap"), (0..400).collect::<Vec<_>>(), "every message, with no hole");
+    }
+
+    /// Until the hole is filled, an island is not shown in the channel: it
+    /// sat between messages from long before and long after it.
+    #[test]
+    fn an_island_newer_than_the_history_is_not_shown_in_the_channel() {
+        let db = db_with_history("island-view", 0, 100);
+        cache_island(db, "island-view", 250..260);
+        assert_eq!(cached_indexes(db, "island-view"), (0..100).collect::<Vec<_>>());
+        assert!(db.lock().unwrap().cached_post("p255").unwrap().is_some(), "still cached for its own panel");
+    }
+
+    /// A channel's newest page fetched while an older page was on its way
+    /// found the hole too long and forgot what lay before it. The older page,
+    /// landing afterwards, must not bring that history back above the hole.
+    #[tokio::test]
+    async fn an_older_page_landing_after_the_history_was_cut_stays_an_island() {
+        let db = db_with_history("older-race", 0, 100);
+        let (server, _) = serve_history("older-race", 400).await;
+        let client = MattermostClient::new(server.uri()).with_token("tok");
+        db.lock().unwrap().set_history_from("older-race", history_time(50)).unwrap();
+
+        // What fetch_older_posts reads before going to the network…
+        let (from, oldest_id) = {
+            let cache = db.lock().unwrap();
+            (cache.history_from("older-race").unwrap(), cache.oldest_shown_post_id("older-race").unwrap().unwrap())
+        };
+        // …then, meanwhile, the history is cut by a hole too long to fill.
+        db.lock().unwrap().forget_posts_before("older-race", history_time(300)).unwrap();
+
+        let (older, more) = client.get_posts_before("older-race", &oldest_id, OLDER_PAGE).await.unwrap();
+        lay_down_older_page(db, "older-race", from, &oldest_id, &older, !more);
+
+        let shown = cached_indexes(db, "older-race");
+        assert!(shown.iter().all(|&i| i >= 300), "nothing from before the cut is shown: {shown:?}");
     }
 
     /// The pinned panel caches pinned messages however old: one alone in the

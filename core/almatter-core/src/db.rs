@@ -256,7 +256,12 @@ impl Database {
                 reply_count INTEGER NOT NULL DEFAULT 0,
                 edit_at     INTEGER NOT NULL DEFAULT 0,
                 embeds_json TEXT NOT NULL DEFAULT '[]',
-                is_pinned   INTEGER NOT NULL DEFAULT 0
+                is_pinned   INTEGER NOT NULL DEFAULT 0,
+                -- 1: came with the channel's history (a channel page, the
+                -- live connection, a message sent). 0: an island, cached on
+                -- its own by a search, a jump, a thread or the pinned panel;
+                -- see `upsert_island_post`.
+                in_history  INTEGER NOT NULL DEFAULT 1
             );
             CREATE INDEX IF NOT EXISTS idx_posts_channel ON posts(channel_id, create_at);
             CREATE INDEX IF NOT EXISTS idx_posts_root ON posts(root_id);
@@ -459,6 +464,11 @@ impl Database {
         let _ = self
             .conn
             .execute("ALTER TABLE files ADD COLUMN has_preview_image INTEGER NOT NULL DEFAULT 0", []);
+        // A cache from before this column: every message in it was shown as
+        // the channel's history, so it is taken as such.
+        let _ = self
+            .conn
+            .execute("ALTER TABLE posts ADD COLUMN in_history INTEGER NOT NULL DEFAULT 1", []);
 
         Ok(())
     }
@@ -524,22 +534,39 @@ impl Database {
         Ok(())
     }
 
+    /// Caches a message that came with the channel's history: a channel
+    /// page, the live connection, a message just sent.
     pub fn upsert_post(&self, post: &Post) -> rusqlite::Result<()> {
+        self.upsert_post_as(post, true)
+    }
+
+    /// Caches a message fetched on its own — a search result, the window
+    /// around one, a thread, the pinned panel, a single message refetched.
+    /// It may lie in a stretch of the channel the cache has a hole in: it is
+    /// kept for its own panel, but neither shown in the channel nor taken as
+    /// proof that the cache reaches back that far, until a channel page
+    /// brings it in again. A message already in the history stays in it.
+    pub fn upsert_island_post(&self, post: &Post) -> rusqlite::Result<()> {
+        self.upsert_post_as(post, false)
+    }
+
+    fn upsert_post_as(&self, post: &Post, in_history: bool) -> rusqlite::Result<()> {
         // Serialization only fails for types that can't round-trip through
         // JSON at all (NaN floats, non-string map keys) — never the case
         // here, so an empty-embeds fallback is just defensive, not expected
         // to actually trigger.
         let embeds_json = serde_json::to_string(&post.metadata.embeds).unwrap_or_else(|_| "[]".to_string());
         self.conn.execute(
-            "INSERT INTO posts (id, channel_id, root_id, user_id, message, create_at, reply_count, edit_at, embeds_json, is_pinned)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+            "INSERT INTO posts (id, channel_id, root_id, user_id, message, create_at, reply_count, edit_at, embeds_json, is_pinned, in_history)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
              ON CONFLICT(id) DO UPDATE SET
                 message = excluded.message,
                 root_id = excluded.root_id,
                 reply_count = excluded.reply_count,
                 edit_at = excluded.edit_at,
                 embeds_json = excluded.embeds_json,
-                is_pinned = excluded.is_pinned",
+                is_pinned = excluded.is_pinned,
+                in_history = MAX(posts.in_history, excluded.in_history)",
             params![
                 post.id,
                 post.channel_id,
@@ -551,6 +578,7 @@ impl Database {
                 post.edit_at,
                 embeds_json,
                 post.is_pinned,
+                in_history,
             ],
         )?;
 
@@ -1199,7 +1227,7 @@ impl Database {
     pub fn newest_root_post_before(&self, channel_id: &str, before: i64) -> rusqlite::Result<Option<i64>> {
         self.conn.query_row(
             "SELECT MAX(create_at) FROM posts
-             WHERE channel_id = ?1 AND root_id = '' AND is_pinned = 0 AND create_at < ?2
+             WHERE channel_id = ?1 AND root_id = '' AND is_pinned = 0 AND in_history = 1 AND create_at < ?2
                AND create_at >= COALESCE((SELECT history_from FROM channel_history WHERE channel_id = ?1), ?3)",
             params![channel_id, before, i64::MIN],
             |row| row.get(0),
@@ -1213,7 +1241,7 @@ impl Database {
     pub fn holds_any_post_before(&self, channel_id: &str, ids: &[&str], before: i64) -> rusqlite::Result<bool> {
         let mut stmt = self.conn.prepare_cached(
             "SELECT 1 FROM posts
-             WHERE id = ?1 AND is_pinned = 0 AND create_at < ?2
+             WHERE id = ?1 AND is_pinned = 0 AND in_history = 1 AND create_at < ?2
                AND create_at >= COALESCE((SELECT history_from FROM channel_history WHERE channel_id = ?3), ?4)",
         )?;
         for id in ids {
@@ -1246,7 +1274,7 @@ impl Database {
     /// aside. None if it holds none.
     pub fn oldest_history_post(&self, channel_id: &str) -> rusqlite::Result<Option<i64>> {
         self.conn.query_row(
-            "SELECT MIN(create_at) FROM posts WHERE channel_id = ?1 AND root_id = '' AND is_pinned = 0",
+            "SELECT MIN(create_at) FROM posts WHERE channel_id = ?1 AND root_id = '' AND is_pinned = 0 AND in_history = 1",
             params![channel_id],
             |row| row.get(0),
         )
@@ -1258,7 +1286,7 @@ impl Database {
         self.conn
             .query_row(
                 "SELECT id FROM posts
-                 WHERE channel_id = ?1
+                 WHERE channel_id = ?1 AND in_history = 1
                    AND create_at >= COALESCE((SELECT history_from FROM channel_history WHERE channel_id = ?1), ?2)
                  ORDER BY create_at ASC LIMIT 1",
                 params![channel_id, i64::MIN],
@@ -1466,7 +1494,7 @@ impl Database {
             "SELECT p.id, p.channel_id, p.root_id, p.user_id, p.message, p.create_at,
                     (SELECT COUNT(*) FROM posts r WHERE r.root_id = p.id) AS reply_count, p.edit_at, p.embeds_json, p.is_pinned
              FROM posts p
-             WHERE p.channel_id = ?1
+             WHERE p.channel_id = ?1 AND p.in_history = 1
                AND p.create_at >= COALESCE((SELECT history_from FROM channel_history WHERE channel_id = ?1), ?2)
              ORDER BY p.create_at ASC",
         )?;
