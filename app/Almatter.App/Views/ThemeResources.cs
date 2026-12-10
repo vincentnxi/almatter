@@ -125,7 +125,6 @@ internal static class ThemeResources
         resources["RowLeftRadiusValue"] = new CornerRadius(theme.RowRadius, 0, 0, theme.RowRadius);
         var inner = System.Math.Max(0, theme.RowRadius - 1);
         resources["RowInnerBottomRadiusValue"] = new CornerRadius(0, 0, inner, inner);
-        resources["SurfaceRadiusValue"] = new CornerRadius(theme.SurfaceRadius);
 
         // On Windows the main window has no title bar at all: the sidebar
         // runs up to the top edge and the system's three buttons sit at the

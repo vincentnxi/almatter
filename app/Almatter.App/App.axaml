@@ -81,7 +81,7 @@
         <Style Selector="ToolTip">
             <Setter Property="Transitions" Value="{x:Null}" />
             <Setter Property="Opacity" Value="1" />
-            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RowRadiusValue}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="10,6,10,7" />
             <Setter Property="FontSize" Value="13" />

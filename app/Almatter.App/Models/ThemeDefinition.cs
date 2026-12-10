@@ -65,7 +65,6 @@ public sealed record ThemeDefinition
     public required string PresenceOfflineHex { get; init; }
 
     public required double RowRadius { get; init; }
-    public required double SurfaceRadius { get; init; }
 
     /// <summary>
     /// Top and bottom of a gradient behind the whole window, or both null
@@ -119,7 +118,6 @@ public sealed record ThemeDefinition
         PresenceDndHex = "#C42B1C",
         PresenceOfflineHex = "#9AA1AB",
         RowRadius = 6,
-        SurfaceRadius = 10,
     };
 
     public static readonly ThemeDefinition Dark = new()
@@ -149,7 +147,6 @@ public sealed record ThemeDefinition
         PresenceDndHex = "#F0574A",
         PresenceOfflineHex = "#6E7681",
         RowRadius = 6,
-        SurfaceRadius = 10,
     };
 
     /// <summary>
@@ -189,7 +186,6 @@ public sealed record ThemeDefinition
         PresenceDndHex = "#F23F43",
         PresenceOfflineHex = "#80848E",
         RowRadius = 6,
-        SurfaceRadius = 10,
     };
 
     /// <summary>
@@ -226,7 +222,6 @@ public sealed record ThemeDefinition
         PresenceDndHex = "#DA373C",
         PresenceOfflineHex = "#80848E",
         RowRadius = 6,
-        SurfaceRadius = 10,
     };
 
     /// <summary>
@@ -270,7 +265,6 @@ public sealed record ThemeDefinition
         PresenceDndHex = "#9E2B26",
         PresenceOfflineHex = "#8A8D94",
         RowRadius = 6,
-        SurfaceRadius = 10,
         Sidebar = new SidebarColors
         {
             Bg = "#1E1F22",
@@ -326,7 +320,6 @@ public sealed record ThemeDefinition
         PresenceDndHex = "#EF5A50",
         PresenceOfflineHex = "#6E7178",
         RowRadius = 6,
-        SurfaceRadius = 10,
         Sidebar = new SidebarColors
         {
             Bg = "#212225",
@@ -459,7 +452,6 @@ public sealed record ThemeDefinition
             PresenceDndHex = p.Danger,
             PresenceOfflineHex = p.Dim,
             RowRadius = basis.RowRadius,
-            SurfaceRadius = basis.SurfaceRadius,
             GroundTopHex = p.GroundTop,
             GroundBottomHex = p.GroundBottom,
             Sidebar = sidebar,
@@ -522,7 +514,6 @@ public sealed record ThemeDefinition
         PresenceDndHex = PresenceDndHex,
         PresenceOfflineHex = PresenceOfflineHex,
         RowRadius = RowRadius,
-        SurfaceRadius = SurfaceRadius,
         GroundTopHex = GroundTopHex is null ? null : TowardMidGrey(GroundTopHex),
         GroundBottomHex = GroundBottomHex is null ? null : TowardMidGrey(GroundBottomHex),
         AccentDeepHex = AccentDeepHex,

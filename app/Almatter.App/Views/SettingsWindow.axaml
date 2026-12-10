@@ -42,7 +42,6 @@
         <SolidColorBrush x:Key="AccentInkBrush" Color="#005FB8" />
         <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
         <CornerRadius x:Key="RowRadiusValue">6</CornerRadius>
-        <CornerRadius x:Key="SurfaceRadiusValue">8</CornerRadius>
         <FontFamily x:Key="AppFontFamily">Segoe UI</FontFamily>
 
         <!-- Same flat template as the main window's (MainWindow.axaml): no
@@ -184,7 +183,7 @@
             <Setter Property="MaxLength" Value="64" />
             <Setter Property="FontSize" Value="13.5" />
             <Setter Property="Padding" Value="10,6" />
-            <Setter Property="CornerRadius" Value="{DynamicResource SurfaceRadiusValue}" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RowRadiusValue}" />
             <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource DividerStrongBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
@@ -209,7 +208,7 @@
         <Style Selector="Border.check">
             <Setter Property="Width" Value="18" />
             <Setter Property="Height" Value="18" />
-            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RowRadiusValue}" />
             <Setter Property="BorderThickness" Value="1.4" />
             <Setter Property="BorderBrush" Value="{DynamicResource DividerStrongBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />

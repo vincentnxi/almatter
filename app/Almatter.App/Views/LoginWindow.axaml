@@ -38,6 +38,7 @@
         <!-- Same selection tint as the main window, rather than the Windows
              accent color FluentTheme uses by default. -->
         <Style Selector="TextBox">
+            <Setter Property="CornerRadius" Value="{DynamicResource RowRadiusValue}" />
             <Setter Property="SelectionBrush" Value="{DynamicResource TextSelectionBrush}" />
             <Setter Property="SelectionForegroundBrush" Value="{DynamicResource TextPrimaryBrush}" />
         </Style>
@@ -74,7 +75,7 @@
         <TextBox Text="{Binding Password}" PasswordChar="•" Margin="0,0,0,6" />
 
         <Border IsVisible="{Binding ErrorMessage, Converter={x:Static conv:ObjectConverters.IsNotNull}}"
-                Background="{DynamicResource DangerSoftBrush}" CornerRadius="6" Padding="10,8" Margin="0,8,0,0">
+                Background="{DynamicResource DangerSoftBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="10,8" Margin="0,8,0,0">
             <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="12.5" />
         </Border>
 

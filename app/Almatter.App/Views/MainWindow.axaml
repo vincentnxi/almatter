@@ -58,7 +58,6 @@
         <CornerRadius x:Key="RowRadiusValue">6</CornerRadius>
         <CornerRadius x:Key="RowLeftRadiusValue">6,0,0,6</CornerRadius>
         <CornerRadius x:Key="RowInnerBottomRadiusValue">0,0,5,5</CornerRadius>
-        <CornerRadius x:Key="SurfaceRadiusValue">10</CornerRadius>
 
         <!-- The window's own buttons, the header that stands in for the title bar,
              the "Nouveau" rule and mention tint (ThemeResources). -->
@@ -325,7 +324,7 @@
              and the conversation. -->
         <DataTemplate DataType="models:CodeBlock">
             <Border Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
-                    CornerRadius="6" Padding="10,7" Margin="0,4">
+                    CornerRadius="{DynamicResource RowRadiusValue}" Padding="10,7" Margin="0,4">
                 <SelectableTextBlock Text="{Binding Code}" TextWrapping="Wrap" FontFamily="{x:Static views:MessageInlineText.MonospaceFont}"
                                      FontSize="{Binding (views:MessageTextSize.Value), RelativeSource={RelativeSource Self}}" />
             </Border>
@@ -1081,7 +1080,7 @@
                             <!-- The channel's very first message is shown: a card above it
                                  says so, so the reader knows there is nothing further up. -->
                             <Border IsVisible="{Binding HasChannelStart}" Margin="0,6,0,4" Padding="16,12"
-                                    CornerRadius="10" Background="{DynamicResource CardBgBrush}"
+                                    CornerRadius="{DynamicResource RowRadiusValue}" Background="{DynamicResource CardBgBrush}"
                                     BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1">
                                 <StackPanel Spacing="3">
                                     <TextBlock Text="{Binding ChannelStartTitle}" FontSize="15" FontWeight="SemiBold"
@@ -1098,7 +1097,7 @@
                             <!-- "Nouveau": where the messages the reader hasn't seen yet begin. -->
                             <Grid ColumnDefinitions="*,Auto,*" Margin="0,8,0,10" IsVisible="{Binding IsFirstUnread}">
                                 <Border Grid.Column="0" Height="1" VerticalAlignment="Center" Background="{DynamicResource NewMarkerBrush}" />
-                                <Border Grid.Column="1" Margin="8,0" Padding="6,1,6,2" CornerRadius="6" Background="{DynamicResource NewMarkerBrush}">
+                                <Border Grid.Column="1" Margin="8,0" Padding="6,1,6,2" CornerRadius="{DynamicResource RowRadiusValue}" Background="{DynamicResource NewMarkerBrush}">
                                     <TextBlock Text="{Binding T.NewMessagesMarker, Source={x:Static loc:Loc.Instance}}" FontSize="10.5" FontWeight="Bold"
                                                LetterSpacing="0.4" Foreground="{DynamicResource OnNewMarkerBrush}" />
                                 </Border>
@@ -1298,7 +1297,7 @@
                                                                     Background="{DynamicResource BgPanelBrush}" CornerRadius="{DynamicResource RowRadiusValue}" ClipToBounds="True">
                                                                 <Panel>
                                                                     <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" IsVisible="{Binding Thumbnail, Converter={x:Static conv:ObjectConverters.IsNotNull}}" />
-                                                                    <Border IsVisible="{Binding ShowsGifBadge}" Background="#B3000000" CornerRadius="4" Padding="5,1"
+                                                                    <Border IsVisible="{Binding ShowsGifBadge}" Background="#B3000000" CornerRadius="{DynamicResource RowRadiusValue}" Padding="5,1"
                                                                             Margin="6" HorizontalAlignment="Left" VerticalAlignment="Bottom">
                                                                         <StackPanel Orientation="Horizontal" Spacing="3">
                                                                             <Path Data="M8 5v14l11-7z" Fill="White" Width="8" Height="9" Stretch="Uniform" VerticalAlignment="Center" />
@@ -1566,7 +1565,7 @@
                  messages before the oldest one shown is being fetched. -->
             <Border Grid.Row="3" IsVisible="{Binding IsLoadingOlderMessages}" IsHitTestVisible="False"
                     HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,10,0,0"
-                    Padding="12,5" CornerRadius="13"
+                    Padding="12,5" CornerRadius="{DynamicResource RowRadiusValue}"
                     Background="{DynamicResource CardBgBrush}"
                     BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
                     BoxShadow="{DynamicResource PopoverShadow}">
@@ -2218,7 +2217,7 @@
         <Border Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsNewConversationOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Width="480" Margin="0,16,0,0"
                 Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource SurfaceRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
             <Grid RowDefinitions="Auto,Auto,Auto,Auto">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
                     <TextBlock Grid.Column="0" Text="{Binding T.NewConversation, Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
@@ -2231,7 +2230,7 @@
                 </Grid>
 
                 <Border Grid.Row="1" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                        CornerRadius="{DynamicResource SurfaceRadiusValue}" Margin="0,0,0,10">
+                        CornerRadius="{DynamicResource RowRadiusValue}" Margin="0,0,0,10">
                     <TextBox x:Name="NewConversationBox" Classes="composer" Text="{Binding NewConversationQuery}"
                              PlaceholderText="{Binding T.SearchPersonPlaceholder, Source={x:Static loc:Loc.Instance}}" Padding="10,8" />
                 </Border>
@@ -2286,7 +2285,7 @@
         <Border Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsBrowseChannelsOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Width="480" Margin="0,16,0,0"
                 Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource SurfaceRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
             <Grid RowDefinitions="Auto,Auto,Auto,Auto">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
                     <TextBlock Grid.Column="0" Text="{Binding T.BrowseChannels, Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
@@ -2299,7 +2298,7 @@
                 </Grid>
 
                 <Border Grid.Row="1" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                        CornerRadius="{DynamicResource SurfaceRadiusValue}" Margin="0,0,0,10">
+                        CornerRadius="{DynamicResource RowRadiusValue}" Margin="0,0,0,10">
                     <TextBox x:Name="BrowseChannelsBox" Classes="composer" Text="{Binding BrowseChannelsQuery}"
                              PlaceholderText="{Binding T.FilterByNamePlaceholder, Source={x:Static loc:Loc.Instance}}" Padding="10,8" />
                 </Border>
@@ -2360,7 +2359,7 @@
         <Border Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsSearchOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Width="480" Margin="0,16,0,0"
                 Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource SurfaceRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
             <Grid RowDefinitions="Auto,Auto,Auto">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
                     <TextBlock Grid.Column="0" Text="{Binding T.Search, Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
@@ -2373,7 +2372,7 @@
                 </Grid>
 
                 <Border Grid.Row="1" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                        CornerRadius="{DynamicResource SurfaceRadiusValue}" Margin="0,0,0,10">
+                        CornerRadius="{DynamicResource RowRadiusValue}" Margin="0,0,0,10">
                     <TextBox x:Name="SearchBox" Classes="composer" Text="{Binding SearchQuery}"
                              PlaceholderText="{Binding T.SearchMessagePlaceholder, Source={x:Static loc:Loc.Instance}}" Padding="10,8" />
                 </Border>
@@ -2425,7 +2424,7 @@
         <Border Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsPinnedPanelOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Width="480" Margin="0,16,0,0"
                 Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource SurfaceRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
             <Grid RowDefinitions="Auto,*">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -2504,7 +2503,7 @@
         <Border Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsChannelFilesPanelOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Width="480" Margin="0,16,0,0"
                 Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource SurfaceRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
             <Grid RowDefinitions="Auto,Auto,*">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -2614,7 +2613,7 @@
         <Border Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsMembersPanelOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Width="480" Margin="0,16,0,0"
                 Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource SurfaceRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
             <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -2633,7 +2632,7 @@
                 </Grid>
 
                 <Border Grid.Row="1" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                        CornerRadius="{DynamicResource SurfaceRadiusValue}" Margin="0,0,0,10">
+                        CornerRadius="{DynamicResource RowRadiusValue}" Margin="0,0,0,10">
                     <TextBox Classes="composer" Text="{Binding MembersQuery}"
                              PlaceholderText="{Binding T.SearchPersonPlaceholder, Source={x:Static loc:Loc.Instance}}" Padding="10,8" />
                 </Border>
@@ -2689,7 +2688,7 @@
         <Border Grid.Column="0" Grid.ColumnSpan="3" IsVisible="{Binding IsEmojiPickerOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Center" Width="380"
                 Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource SurfaceRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
             <Grid RowDefinitions="Auto,Auto,Auto,*">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
                     <TextBlock Grid.Column="0" Text="{Binding EmojiPickerTitle}" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
@@ -2702,7 +2701,7 @@
                 </Grid>
 
                 <Border Grid.Row="1" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                        CornerRadius="{DynamicResource SurfaceRadiusValue}" Margin="0,0,0,8">
+                        CornerRadius="{DynamicResource RowRadiusValue}" Margin="0,0,0,8">
                     <TextBox x:Name="EmojiSearchBox" Classes="composer" Text="{Binding EmojiSearchText}"
                              PlaceholderText="{Binding T.SearchEmojiPlaceholder, Source={x:Static loc:Loc.Instance}}" Padding="10,7" />
                 </Border>
@@ -2816,7 +2815,7 @@
         <Border Grid.Column="0" Grid.ColumnSpan="3" IsVisible="{Binding IsDeleteConfirmOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Center" Width="300"
                 Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource SurfaceRadiusValue}" Padding="16" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="16" BoxShadow="{DynamicResource PopoverShadow}">
             <StackPanel Spacing="14">
                 <TextBlock Text="{Binding T.DeleteMessageQuestion, Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" FontSize="14" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
@@ -2842,7 +2841,7 @@
         <Border Grid.Column="0" Grid.ColumnSpan="3" IsVisible="{Binding IsRenameChannelOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Center" Width="360"
                 Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource SurfaceRadiusValue}" Padding="16" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="16" BoxShadow="{DynamicResource PopoverShadow}">
             <StackPanel Spacing="10">
                 <StackPanel Spacing="2">
                     <TextBlock Text="{Binding T.RenameForMe, Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" FontSize="14" />
@@ -2851,7 +2850,7 @@
                     </TextBlock>
                 </StackPanel>
                 <Border BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                        CornerRadius="{DynamicResource SurfaceRadiusValue}">
+                        CornerRadius="{DynamicResource RowRadiusValue}">
                     <TextBox x:Name="RenameChannelBox" Classes="composer" Text="{Binding RenameChannelText}"
                              MaxLength="{x:Static vm:MainViewModel.MaxChannelAliasLength}"
                              PlaceholderText="{Binding T.RenamePlaceholder, Source={x:Static loc:Loc.Instance}}" Padding="10,8" />
