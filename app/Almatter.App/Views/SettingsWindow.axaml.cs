@@ -25,8 +25,8 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
-        _pages = [PageAppearance, PageText, PageMessages, PageGeneral];
-        _navButtons = [NavAppearance, NavText, NavMessages, NavGeneral];
+        _pages = [PageAppearance, PageText, PageMessages, PageGeneral, PageProfile];
+        _navButtons = [NavAppearance, NavText, NavMessages, NavGeneral, NavProfile];
         ShowPage(_lastPage);
     }
 
@@ -77,6 +77,12 @@ public partial class SettingsWindow : Window
         if (_vm is not null && page != 0)
         {
             _vm.IsThemeMenuOpen = false;
+        }
+
+        // The names live on the server and may have changed elsewhere.
+        if (_vm is not null && _pages[page] == PageProfile)
+        {
+            _ = _vm.LoadProfileAsync();
         }
 
         PageScroller.Offset = default;

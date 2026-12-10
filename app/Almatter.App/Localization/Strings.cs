@@ -250,6 +250,24 @@ public sealed partial class Strings
     public required string OriginalNameTipsHint { get; init; }
     public required string SettingsAccount { get; init; }
     public required string LogOut { get; init; }
+    public required string SettingsPageProfile { get; init; }
+    public required string ProfileHint { get; init; }
+    public required string ProfileFirstName { get; init; }
+    public required string ProfileLastName { get; init; }
+    public required string ProfileNickname { get; init; }
+    public required string ProfileNicknameHint { get; init; }
+    public required string ProfileUsername { get; init; }
+    public required string ProfileUsernameHint { get; init; }
+    public required string ProfileShownAs { get; init; }
+    public required string ProfileShownAsHint { get; init; }
+    public required string ProfileLockedHint { get; init; }
+    public required string ProfileSave { get; init; }
+    public required string ProfileReset { get; init; }
+    public required string ProfileSaved { get; init; }
+    public required Func<string, string> ProfileSaveFailed { get; init; }
+    public required Func<string, string> ProfileLoadFailed { get; init; }
+    /// <summary>The longest name allowed, in characters.</summary>
+    public required Func<int, string> ProfileNameInvalid { get; init; }
 
     // ── Updates ──────────────────────────────────────────────────────
     /// <summary>The settings switch, and the explanation under it — which says what is sent where.</summary>

@@ -279,6 +279,25 @@ public sealed class UserStatusDto
     [JsonPropertyName("status")] public string Status { get; set; } = "offline";
 }
 
+/// <summary>The user's own names, and the ones their organisation's server fills itself.</summary>
+public sealed class MyProfileDto
+{
+    [JsonPropertyName("user")] public UserDto User { get; set; } = new();
+    [JsonPropertyName("first_name_locked")] public bool FirstNameLocked { get; set; }
+    [JsonPropertyName("last_name_locked")] public bool LastNameLocked { get; set; }
+    [JsonPropertyName("nickname_locked")] public bool NicknameLocked { get; set; }
+}
+
+internal sealed class MyProfileData
+{
+    [JsonPropertyName("profile")] public MyProfileDto Profile { get; set; } = new();
+}
+
+internal sealed class UserData
+{
+    [JsonPropertyName("user")] public UserDto User { get; set; } = new();
+}
+
 internal sealed class StatusesData
 {
     [JsonPropertyName("statuses")] public List<UserStatusDto> Statuses { get; set; } = [];

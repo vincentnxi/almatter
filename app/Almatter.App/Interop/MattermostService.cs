@@ -201,6 +201,41 @@ public sealed class MattermostService
         await CallAsync<JsonObject>(request);
     }
 
+    /// <summary>The logged-in user's names as the server has them now, with the ones it manages itself marked.</summary>
+    public async Task<MyProfileDto> GetMyProfileAsync(string baseUrl, string token)
+    {
+        var request = new JsonObject
+        {
+            ["command"] = "get_my_profile",
+            ["base_url"] = baseUrl,
+            ["token"] = token,
+        };
+        var data = await CallAsync<MyProfileData>(request);
+        return data.Profile;
+    }
+
+    /// <summary>
+    /// Changes the logged-in user's names. A null field is left as it is on
+    /// the server: pass only the ones that changed, since a server refuses
+    /// any change to a field its directory manages, even a no-op one.
+    /// Returns the user as the server now has it.
+    /// </summary>
+    public async Task<UserDto> UpdateMyProfileAsync(string baseUrl, string token, string userId, string? firstName, string? lastName, string? nickname)
+    {
+        var request = new JsonObject
+        {
+            ["command"] = "update_my_profile",
+            ["base_url"] = baseUrl,
+            ["token"] = token,
+            ["user_id"] = userId,
+            ["first_name"] = firstName,
+            ["last_name"] = lastName,
+            ["nickname"] = nickname,
+        };
+        var data = await CallAsync<UserData>(request);
+        return data.User;
+    }
+
     /// <summary>Starts (once per process) the background WebSocket connection that keeps the cache warm in real time, and watches for mentions of the given user.</summary>
     public async Task StartWebSocketAsync(string baseUrl, string token, string userId)
     {

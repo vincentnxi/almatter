@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use thiserror::Error;
 
-use crate::models::{AuthenticatedUser, Channel, ChannelBookmark, ChannelFile, ChannelMember, ChannelParticipant, CustomEmoji, FileInfo, PostList, Post, Preference, PublicChannel, Team, UserStatus};
+use crate::models::{AuthenticatedUser, Channel, ChannelBookmark, ChannelFile, ChannelMember, ChannelParticipant, CustomEmoji, FileInfo, MyProfile, PostList, Post, Preference, PublicChannel, Team, UserStatus};
 
 /// A `MattermostClient` is built fresh for every dispatched request (see
 /// dispatch.rs), but `reqwest::Client` is cheap to clone (it's an `Arc`
@@ -584,6 +584,48 @@ impl MattermostClient {
         Ok(())
     }
 
+    /// This user's own names, and which of them the server manages itself.
+    ///
+    /// The locks are read from the account's sign-in method and the server's
+    /// public settings, the way the web client greys the same fields. They
+    /// only spare a refused attempt: the server checks again on every change.
+    /// A server whose settings can't be read leaves every field open.
+    pub async fn get_my_profile(&self) -> Result<MyProfile, ApiError> {
+        let me: serde_json::Value = self.get_json("/users/me").await?;
+        let user: AuthenticatedUser = serde_json::from_value(me.clone())
+            .map_err(|_| ApiError::UnexpectedResponse { path: "/users/me".to_string() })?;
+        let auth_service = me.get("auth_service").and_then(|v| v.as_str()).unwrap_or("");
+        let config = match self.get_json::<serde_json::Value>("/config/client?format=old").await {
+            Ok(config) => config,
+            Err(ApiError::SessionExpired) => return Err(ApiError::SessionExpired),
+            Err(e) => {
+                crate::db::log("api", &format!("profile: server settings unreadable ({e}), no field taken as locked"));
+                serde_json::Value::Null
+            }
+        };
+        Ok(profile_locks(user, auth_service, &config))
+    }
+
+    /// Changes this user's own names. Only the fields given are sent: the
+    /// server refuses any change to a field its directory manages, even to
+    /// the value it already has, so an untouched field must stay out.
+    /// The answer is the user as the server now has it.
+    pub async fn patch_my_names(
+        &self,
+        user_id: &str,
+        first_name: Option<&str>,
+        last_name: Option<&str>,
+        nickname: Option<&str>,
+    ) -> Result<AuthenticatedUser, ApiError> {
+        let mut body = serde_json::Map::new();
+        for (key, value) in [("first_name", first_name), ("last_name", last_name), ("nickname", nickname)] {
+            if let Some(value) = value {
+                body.insert(key.to_string(), serde_json::Value::String(value.to_string()));
+            }
+        }
+        self.put_json(&format!("/users/{user_id}/patch"), &serde_json::Value::Object(body)).await
+    }
+
     /// Posts don't carry author names, only `user_id` — this resolves a
     /// batch of ids to users in one call instead of one request per author.
     pub async fn get_users_by_ids(
@@ -1024,6 +1066,46 @@ fn excerpt_around(body: &[u8], line: usize, column: usize) -> String {
     let end = (offset + RADIUS).min(body.len());
     // Cutting mid-character just shows a replacement mark at the edges.
     String::from_utf8_lossy(&body[start..end]).into_owned()
+}
+
+/// Which of the user's names the server fills itself, from the account's
+/// sign-in method (`auth_service`) and the server's public settings — the
+/// same rule the server applies when it refuses a change (its
+/// `CheckProviderAttributes`): a directory account is locked field by field,
+/// as the directory is set up to supply them; a sign-in provider supplies
+/// the full name, never the nickname.
+fn profile_locks(user: AuthenticatedUser, auth_service: &str, config: &serde_json::Value) -> MyProfile {
+    let set = |key: &str| config.get(key).and_then(|v| v.as_str()) == Some("true");
+    let (first_name_locked, last_name_locked, nickname_locked) = match auth_service {
+        "ldap" => (set("LdapFirstNameAttributeSet"), set("LdapLastNameAttributeSet"), set("LdapNicknameAttributeSet")),
+        "saml" => (set("SamlFirstNameAttributeSet"), set("SamlLastNameAttributeSet"), set("SamlNicknameAttributeSet")),
+        "gitlab" | "google" | "office365" | "openid" => (true, true, false),
+        _ => (false, false, false),
+    };
+    MyProfile { user, first_name_locked, last_name_locked, nickname_locked }
+}
+
+/// The longest first name, last name or nickname Mattermost keeps, in
+/// characters.
+pub const PROFILE_NAME_MAX_CHARS: usize = 64;
+
+/// A name as it may be sent: trimmed, within Mattermost's length, and free
+/// of control characters and of the invisible marks that reorder text
+/// (bidi overrides and isolates) or hide in it (zero-width characters) —
+/// in a name, those only serve to pass for someone else.
+pub fn checked_profile_name(field: &str, value: &str) -> Result<String, String> {
+    let value = value.trim();
+    if value.chars().count() > PROFILE_NAME_MAX_CHARS {
+        return Err(format!("The {field} is longer than {PROFILE_NAME_MAX_CHARS} characters."));
+    }
+    let hidden = |c: char| {
+        c.is_control()
+            || matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}')
+    };
+    if value.chars().any(hidden) {
+        return Err(format!("The {field} contains an invisible or control character."));
+    }
+    Ok(value.to_string())
 }
 
 /// The most a picture from another website may weigh. Nobody vouches for
@@ -2069,6 +2151,110 @@ mod tests {
             .set_status("u1", "away")
             .await
             .expect("setting status should succeed");
+    }
+
+    #[tokio::test]
+    async fn patch_my_names_sends_only_the_fields_given() {
+        let server = MockServer::start().await;
+        Mock::given(method("PUT"))
+            .and(path("/api/v4/users/u1/patch"))
+            .and(body_json(serde_json::json!({ "nickname": "Vince" })))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!(
+                { "id": "u1", "username": "vh", "nickname": "Vince", "first_name": "Vincent", "last_name": "H" }
+            )))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let user = MattermostClient::new(server.uri())
+            .with_token("abc123")
+            .patch_my_names("u1", None, None, Some("Vince"))
+            .await
+            .expect("the patch should succeed");
+        assert_eq!(user.display_name(), "Vince");
+    }
+
+    #[tokio::test]
+    async fn get_my_profile_reads_the_directory_locks() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v4/users/me"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!(
+                { "id": "u1", "username": "vh", "first_name": "V", "last_name": "H", "nickname": "", "auth_service": "ldap" }
+            )))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v4/config/client"))
+            .and(query_param("format", "old"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "LdapFirstNameAttributeSet": "true", "LdapLastNameAttributeSet": "true", "LdapNicknameAttributeSet": "false"
+            })))
+            .mount(&server)
+            .await;
+
+        let profile = MattermostClient::new(server.uri()).with_token("abc123").get_my_profile().await.unwrap();
+        assert_eq!(profile.user.username, "vh");
+        assert!(profile.first_name_locked && profile.last_name_locked && !profile.nickname_locked);
+    }
+
+    #[tokio::test]
+    async fn get_my_profile_leaves_fields_open_when_settings_are_unreadable() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v4/users/me"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!(
+                { "id": "u1", "username": "vh", "auth_service": "" }
+            )))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v4/config/client"))
+            .respond_with(ResponseTemplate::new(500).set_body_json(serde_json::json!({ "message": "boom" })))
+            .mount(&server)
+            .await;
+
+        let profile = MattermostClient::new(server.uri()).with_token("abc123").get_my_profile().await.unwrap();
+        assert!(!profile.first_name_locked && !profile.last_name_locked && !profile.nickname_locked);
+    }
+
+    #[test]
+    fn profile_locks_follow_the_sign_in_method() {
+        let user = || AuthenticatedUser {
+            id: "u1".into(),
+            username: "vh".into(),
+            email: String::new(),
+            nickname: String::new(),
+            first_name: String::new(),
+            last_name: String::new(),
+        };
+        let config = serde_json::json!({
+            "LdapFirstNameAttributeSet": "true", "LdapLastNameAttributeSet": "true", "LdapNicknameAttributeSet": "true",
+            "SamlFirstNameAttributeSet": "false", "SamlLastNameAttributeSet": "true", "SamlNicknameAttributeSet": "false",
+        });
+        let locks = |service: &str| {
+            let p = profile_locks(user(), service, &config);
+            (p.first_name_locked, p.last_name_locked, p.nickname_locked)
+        };
+        assert_eq!(locks(""), (false, false, false));
+        assert_eq!(locks("email"), (false, false, false));
+        assert_eq!(locks("ldap"), (true, true, true));
+        assert_eq!(locks("saml"), (false, true, false));
+        assert_eq!(locks("gitlab"), (true, true, false));
+        assert_eq!(locks("office365"), (true, true, false));
+    }
+
+    #[test]
+    fn checked_profile_name_trims_and_refuses_what_hides_in_a_name() {
+        assert_eq!(checked_profile_name("nickname", "  Vince ").unwrap(), "Vince");
+        assert_eq!(checked_profile_name("nickname", "").unwrap(), "");
+        assert_eq!(checked_profile_name("first name", "Élodie-Anaïs").unwrap(), "Élodie-Anaïs");
+        assert!(checked_profile_name("nickname", &"é".repeat(PROFILE_NAME_MAX_CHARS)).is_ok());
+        assert!(checked_profile_name("nickname", &"é".repeat(PROFILE_NAME_MAX_CHARS + 1)).is_err());
+        for hidden in [0x202E_u32, 0x200B, 0x2066, 0xFEFF, 0x07, 0x0A] {
+            let name = format!("ab{}cd", char::from_u32(hidden).unwrap());
+            assert!(checked_profile_name("nickname", &name).is_err(), "U+{hidden:04X} should be refused");
+        }
     }
 
     #[tokio::test]

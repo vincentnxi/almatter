@@ -95,6 +95,24 @@ enum Request {
         user_id: String,
         status: String,
     },
+    /// The logged-in user's names, and which ones the server manages.
+    GetMyProfile {
+        base_url: String,
+        token: String,
+    },
+    /// Changes the logged-in user's names. A field left out (null) is not
+    /// touched: the app sends only the ones that changed.
+    UpdateMyProfile {
+        base_url: String,
+        token: String,
+        user_id: String,
+        #[serde(default)]
+        first_name: Option<String>,
+        #[serde(default)]
+        last_name: Option<String>,
+        #[serde(default)]
+        nickname: Option<String>,
+    },
     /// Starts (once) the background WebSocket connection that keeps the
     /// cache warm with new messages in real time. `user_id` is who to watch
     /// for in each post's mentions, to queue desktop notifications.
@@ -596,6 +614,32 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
             .await
             .map(|()| json!({}))
             .map_err(error_text),
+        Request::GetMyProfile { base_url, token } => MattermostClient::new(base_url)
+            .with_token(token)
+            .get_my_profile()
+            .await
+            .map(|profile| {
+                cache_write(db, |cache| cache.upsert_user(&profile.user));
+                json!({ "profile": profile })
+            })
+            .map_err(error_text),
+        Request::UpdateMyProfile { base_url, token, user_id, first_name, last_name, nickname } => {
+            let check = |field: &str, value: Option<String>| -> Result<Option<String>, String> {
+                value.map(|v| crate::api::checked_profile_name(field, &v)).transpose()
+            };
+            match (check("first name", first_name), check("last name", last_name), check("nickname", nickname)) {
+                (Ok(first_name), Ok(last_name), Ok(nickname)) => MattermostClient::new(base_url)
+                    .with_token(token)
+                    .patch_my_names(&user_id, first_name.as_deref(), last_name.as_deref(), nickname.as_deref())
+                    .await
+                    .map(|user| {
+                        cache_write(db, |cache| cache.upsert_user(&user));
+                        json!({ "user": user })
+                    })
+                    .map_err(error_text),
+                (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => Err(e),
+            }
+        }
         Request::AddReaction { base_url, token, user_id, post_id, emoji_name } => {
             let client = MattermostClient::new(base_url).with_token(token);
             match client.add_reaction(&user_id, &post_id, &emoji_name).await {
@@ -2487,6 +2531,50 @@ mod tests {
         .await;
 
         assert!(response.contains(r#""ok":true"#));
+    }
+
+    #[tokio::test]
+    async fn update_my_profile_caches_the_new_names() {
+        use wiremock::matchers::{body_json, method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let server = MockServer::start().await;
+        Mock::given(method("PUT"))
+            .and(path("/api/v4/users/u1/patch"))
+            .and(body_json(serde_json::json!({ "first_name": "Vincent", "last_name": "Hermann" })))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!(
+                { "id": "u1", "username": "vh", "nickname": "", "first_name": "Vincent", "last_name": "Hermann" }
+            )))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let db = test_db();
+        let response = dispatch(
+            &format!(
+                r#"{{"command":"update_my_profile","base_url":"{}","token":"tok","user_id":"u1","first_name":" Vincent ","last_name":"Hermann","nickname":null}}"#,
+                server.uri()
+            ),
+            db,
+        )
+        .await;
+        assert!(response.contains(r#""ok":true"#), "{response}");
+
+        let cached = dispatch(r#"{"command":"get_cached_users","user_ids":["u1"]}"#, db).await;
+        assert!(cached.contains(r#""first_name":"Vincent""#), "{cached}");
+    }
+
+    #[tokio::test]
+    async fn update_my_profile_refuses_a_hidden_character_without_asking_the_server() {
+        let db = test_db();
+        // No server at this address: a request would fail differently.
+        let response = dispatch(
+            "{\"command\":\"update_my_profile\",\"base_url\":\"http://127.0.0.1:9\",\"token\":\"tok\",\"user_id\":\"u1\",\"nickname\":\"ab\\u202Ecd\"}",
+            db,
+        )
+        .await;
+        assert!(response.contains(r#""ok":false"#), "{response}");
+        assert!(response.contains("invisible or control character"), "{response}");
     }
 
     #[tokio::test]

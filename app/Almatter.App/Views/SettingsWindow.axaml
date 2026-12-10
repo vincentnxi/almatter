@@ -176,6 +176,35 @@
             <Setter Property="Foreground" Value="{DynamicResource AccentInkBrush}" />
         </Style>
 
+        <!-- Mon profil: the name fields, the Save button (accent while there
+             is something to save) and the line saying how it went. -->
+        <Style Selector="TextBox.profile-field">
+            <Setter Property="Width" Value="300" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="MaxLength" Value="64" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="CornerRadius" Value="{DynamicResource SurfaceRadiusValue}" />
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerStrongBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style Selector="TextBox.profile-field:disabled">
+            <Setter Property="Opacity" Value="0.55" />
+        </Style>
+        <Style Selector="Button.profile-save Border">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="Button.profile-save TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+        </Style>
+        <Style Selector="Button.profile-save:disabled">
+            <Setter Property="Opacity" Value="0.4" />
+        </Style>
+        <Style Selector="TextBlock.setting-hint.profile-error">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+        </Style>
+
         <!-- The check box at the end of an on/off row. -->
         <Style Selector="Border.check">
             <Setter Property="Width" Value="18" />
@@ -234,6 +263,14 @@
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <Path Data="M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6" />
                             <TextBlock Text="{Binding T.SettingsPageGeneral, Source={x:Static loc:Loc.Instance}}" />
+                        </StackPanel>
+                    </Border>
+                </Button>
+                <Button x:Name="NavProfile" Classes="row-button nav" Tag="4" Click="OnNavClick">
+                    <Border Classes="nav-pill">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Path Data="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z" />
+                            <TextBlock Text="{Binding T.SettingsPageProfile, Source={x:Static loc:Loc.Instance}}" />
                         </StackPanel>
                     </Border>
                 </Button>
@@ -675,6 +712,69 @@
                                 </StackPanel>
                             </Border>
                         </Button>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- ── MON PROFIL ────────────────────────────────────── -->
+                <!-- The names live on the server: read fresh each time the
+                     page opens (code-behind), only the changed ones written. -->
+                <StackPanel x:Name="PageProfile" Spacing="20" IsVisible="False">
+                    <StackPanel Spacing="2">
+                        <TextBlock Classes="page-title" Text="{Binding T.SettingsPageProfile, Source={x:Static loc:Loc.Instance}}" />
+                        <TextBlock Classes="setting-hint" Text="{Binding T.ProfileHint, Source={x:Static loc:Loc.Instance}}" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="14">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="setting-label" Text="{Binding T.ProfileFirstName, Source={x:Static loc:Loc.Instance}}" />
+                            <TextBox Classes="profile-field" Text="{Binding ProfileFirstName}" IsEnabled="{Binding IsProfileFirstNameEditable}" />
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="setting-label" Text="{Binding T.ProfileLastName, Source={x:Static loc:Loc.Instance}}" />
+                            <TextBox Classes="profile-field" Text="{Binding ProfileLastName}" IsEnabled="{Binding IsProfileLastNameEditable}" />
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="setting-label" Text="{Binding T.ProfileNickname, Source={x:Static loc:Loc.Instance}}" />
+                                <TextBlock Classes="setting-hint" Text="{Binding T.ProfileNicknameHint, Source={x:Static loc:Loc.Instance}}" />
+                            </StackPanel>
+                            <TextBox Classes="profile-field" Text="{Binding ProfileNickname}" IsEnabled="{Binding IsProfileNicknameEditable}" />
+                        </StackPanel>
+                        <TextBlock Classes="setting-hint" IsVisible="{Binding ProfileHasLockedField}"
+                                   Text="{Binding T.ProfileLockedHint, Source={x:Static loc:Loc.Instance}}" />
+                    </StackPanel>
+
+                    <Border Classes="separator" />
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="setting-label" Text="{Binding T.ProfileShownAs, Source={x:Static loc:Loc.Instance}}" />
+                        <TextBlock Text="{Binding ProfileShownName}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource AccentInkBrush}" TextWrapping="Wrap" />
+                        <TextBlock Classes="setting-hint" Text="{Binding T.ProfileShownAsHint, Source={x:Static loc:Loc.Instance}}" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="2">
+                        <TextBlock Classes="setting-label" Text="{Binding T.ProfileUsername, Source={x:Static loc:Loc.Instance}}" />
+                        <SelectableTextBlock Text="{Binding ProfileUsername}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Classes="setting-hint" Text="{Binding T.ProfileUsernameHint, Source={x:Static loc:Loc.Instance}}" />
+                    </StackPanel>
+
+                    <Border Classes="separator" />
+
+                    <StackPanel Spacing="10">
+                        <StackPanel Orientation="Horizontal" Spacing="14">
+                            <Button Classes="row-button profile-save" HorizontalAlignment="Left" Command="{Binding SaveProfileCommand}" IsEnabled="{Binding CanSaveProfile}">
+                                <Border CornerRadius="{DynamicResource SurfaceRadiusValue}" Padding="16,7">
+                                    <TextBlock Text="{Binding T.ProfileSave, Source={x:Static loc:Loc.Instance}}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </Border>
+                            </Button>
+                            <Button Classes="row-button" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                    Command="{Binding ResetProfileCommand}" IsVisible="{Binding CanSaveProfile}">
+                                <TextBlock Text="{Binding T.ProfileReset, Source={x:Static loc:Loc.Instance}}"
+                                           Foreground="{DynamicResource AccentInkBrush}" TextDecorations="Underline" FontSize="12.5" />
+                            </Button>
+                        </StackPanel>
+                        <TextBlock Classes="setting-hint" Classes.profile-error="{Binding IsProfileStatusError}"
+                                   IsVisible="{Binding HasProfileStatus}" Text="{Binding ProfileStatusText}" />
                     </StackPanel>
                 </StackPanel>
             </Panel>

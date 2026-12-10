@@ -234,6 +234,18 @@ pub struct AuthenticatedUser {
     pub last_name: String,
 }
 
+/// The names this user can change about themselves, with the ones their
+/// organisation manages marked: a server whose accounts come from a
+/// directory (LDAP, SAML) or a sign-in provider (GitLab, Google, Office 365,
+/// OpenID) fills those fields itself and refuses a change to them.
+#[derive(Debug, Clone, Serialize)]
+pub struct MyProfile {
+    pub user: AuthenticatedUser,
+    pub first_name_locked: bool,
+    pub last_name_locked: bool,
+    pub nickname_locked: bool,
+}
+
 impl AuthenticatedUser {
     /// Mirrors Mattermost's own fallback order for showing a name: nickname,
     /// then full name, then username.

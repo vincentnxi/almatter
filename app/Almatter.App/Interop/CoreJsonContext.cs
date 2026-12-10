@@ -37,6 +37,8 @@ namespace Almatter.App.Interop;
 [JsonSerializable(typeof(Envelope<RevisionData>))]
 [JsonSerializable(typeof(Envelope<SearchData>))]
 [JsonSerializable(typeof(Envelope<SendMessageData>))]
+[JsonSerializable(typeof(Envelope<MyProfileData>))]
+[JsonSerializable(typeof(Envelope<UserData>))]
 [JsonSerializable(typeof(Envelope<StatusesData>))]
 [JsonSerializable(typeof(Envelope<TeamsData>))]
 [JsonSerializable(typeof(Envelope<UpdateCheckData>))]
