@@ -718,6 +718,7 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
         MyStatus = PresenceStatus.Online;
+        LogMyStatus("coming back (shown before the server confirms)");
         _presenceByUserId[_session.User.Id] = MyStatus;
         ApplyPresenceToMessages();
     }
@@ -1341,10 +1342,12 @@ public partial class MainViewModel : ViewModelBase
                 // automatic: the first touch of the mouse showed the user
                 // available until the next status read put it back.
                 _myStatusIsManual = mine.Manual;
+                LogMyStatus("status read at startup");
             }
         }
-        catch
+        catch (Exception ex)
         {
+            CrashLogger.Write("presence", $"status read at startup failed: {(ex is MattermostServiceException ? ex.Message : ex.GetType().Name)}");
         }
 
         // Written straight into the table as well as through MyStatus: if the
@@ -3064,6 +3067,7 @@ public partial class MainViewModel : ViewModelBase
             "dnd" => PresenceStatus.DoNotDisturb,
             _ => PresenceStatus.Offline,
         };
+        LogMyStatus("the status menu");
         try
         {
             await _service.SetStatusAsync(_session.BaseUrl, _session.Token, _session.User.Id, status);
@@ -6584,11 +6588,19 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             statuses = await _service.GetStatusesAsync(_session.BaseUrl, _session.Token, userIds);
+            _presenceReadFailing = false;
         }
-        catch
+        catch (Exception ex)
         {
             // Presence is cosmetic — a failed refresh just leaves the last
-            // known values in place until the next attempt.
+            // known values in place until the next attempt. Logged once per
+            // run of failures: a status stuck on screen is otherwise
+            // impossible to tell apart from one the server really holds.
+            if (!_presenceReadFailing)
+            {
+                _presenceReadFailing = true;
+                CrashLogger.Write("presence", $"status read failed, keeping the last known values: {(ex is MattermostServiceException ? ex.Message : ex.GetType().Name)}");
+            }
             return;
         }
 
@@ -6623,6 +6635,31 @@ public partial class MainViewModel : ViewModelBase
     /// a pick made after it is newer than these values. A live event covers
     /// anyone on the server, so it only updates people already shown.
     /// </summary>
+    /// <summary>The last status read failed; cleared by the next one that works.</summary>
+    private bool _presenceReadFailing;
+
+    /// <summary>What <see cref="LogMyStatus"/> last wrote, so that the minute's reads log nothing new.</summary>
+    private (PresenceStatus Status, bool Manual, bool ManualUnknown)? _lastLoggedMyStatus;
+
+    /// <summary>
+    /// Logs this user's own status whenever it, or whether it counts as
+    /// picked by hand, changes — with where the change came from. A status
+    /// that stays "away" while the user is at the keyboard can then be told
+    /// apart: held by the server as picked by hand, or never re-read.
+    /// Nothing but the status words goes in, no user or server names.
+    /// </summary>
+    private void LogMyStatus(string origin)
+    {
+        var now = (MyStatus, _myStatusIsManual, _myStatusManualUnknown);
+        if (_lastLoggedMyStatus == now)
+        {
+            return;
+        }
+        _lastLoggedMyStatus = now;
+        var manual = _myStatusManualUnknown ? "picked by hand: not known yet" : _myStatusIsManual ? "picked by hand" : "automatic";
+        CrashLogger.Write("presence", $"my status is now {MyStatus} ({manual}), from {origin}");
+    }
+
     private void ApplyStatuses(List<UserStatusDto> statuses, DateTime askedAt, bool live)
     {
         var changed = false;
@@ -6651,6 +6688,7 @@ public partial class MainViewModel : ViewModelBase
                         _lastPresenceRefreshAt = DateTime.MinValue;
                     }
                     MyStatus = newStatus;
+                    LogMyStatus(live ? "live event" : "status read");
                 }
                 // Written directly as well: MyStatus's change handler
                 // doesn't run when the value is unchanged.
