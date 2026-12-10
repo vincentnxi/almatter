@@ -618,6 +618,15 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     private bool _myStatusIsManual;
 
+    /// <summary>
+    /// A live event changed this user's status: whether it was picked by
+    /// hand is not known until the next status read (see ApplyStatuses).
+    /// </summary>
+    private bool _myStatusManualUnknown;
+
+    /// <summary>Coming back must not override this user's status: picked by hand, or not known yet.</summary>
+    private bool MyStatusMayBeManual => _myStatusIsManual || _myStatusManualUnknown;
+
     /// <summary>The current stretch of "away" has already had its confirm window.</summary>
     private bool _awayPushSpent;
 
@@ -656,7 +665,7 @@ public partial class MainViewModel : ViewModelBase
             {
                 while (!cancellationToken.IsCancellationRequested
                     && MyStatus is PresenceStatus.Away or PresenceStatus.Offline
-                    && !_myStatusIsManual)
+                    && !MyStatusMayBeManual)
                 {
                     await Task.Delay(ReturnWatchInterval, cancellationToken);
                     if (SystemIdle.IdleTime() is { } idle && idle < ReturnWatchInterval + ReturnWatchInterval)
@@ -704,7 +713,7 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     private void ShowBackOptimistically()
     {
-        if (MyStatus is not (PresenceStatus.Away or PresenceStatus.Offline) || _myStatusIsManual)
+        if (MyStatus is not (PresenceStatus.Away or PresenceStatus.Offline) || MyStatusMayBeManual)
         {
             return;
         }
@@ -1328,6 +1337,10 @@ public partial class MainViewModel : ViewModelBase
             if (statuses.FirstOrDefault(s => s.UserId == _session.User.Id) is { } mine)
             {
                 MyStatus = ToPresence(mine.Status);
+                // Without it, an "away" picked by hand before launch looked
+                // automatic: the first touch of the mouse showed the user
+                // available until the next status read put it back.
+                _myStatusIsManual = mine.Manual;
             }
         }
         catch
@@ -1431,7 +1444,7 @@ public partial class MainViewModel : ViewModelBase
                     {
                         _awayPushSpent = false;
                     }
-                    var watchForReturn = shownAway && !_myStatusIsManual && !_awayPushSpent && now >= _comeBackConfirmUntil;
+                    var watchForReturn = shownAway && !MyStatusMayBeManual && !_awayPushSpent && now >= _comeBackConfirmUntil;
                     var justUsed = idleTime is { } sinceInput && sinceInput < JustUsedInput;
                     var seenByWatcher = Interlocked.Exchange(ref _returnSeenByWatcher, 0) == 1;
                     if (!cameBack && (seenByWatcher || (watchForReturn && justUsed)))
@@ -1443,7 +1456,7 @@ public partial class MainViewModel : ViewModelBase
                     {
                         StartReturnWatcher(cancellationToken);
                     }
-                    if (cameBack && shownAway && !_myStatusIsManual)
+                    if (cameBack && shownAway && !MyStatusMayBeManual)
                     {
                         await Dispatcher.UIThread.InvokeAsync(ShowBackOptimistically);
                     }
@@ -3043,6 +3056,7 @@ public partial class MainViewModel : ViewModelBase
         // The server keeps any status set this way, "online" included,
         // over activity reports.
         _myStatusIsManual = true;
+        _myStatusManualUnknown = false;
         MyStatus = status switch
         {
             "online" => PresenceStatus.Online,
@@ -6620,12 +6634,23 @@ public partial class MainViewModel : ViewModelBase
                 // its answer — keep the pick.
                 if (_lastStatusPickedAt < askedAt)
                 {
-                    MyStatus = ToPresence(status.Status);
-                    // Live events don't say; only a read does.
+                    var newStatus = ToPresence(status.Status);
+                    // Live events don't say whether a status was picked by
+                    // hand; only a read does. A live change leaves it unknown
+                    // until the next read, asked for at once: until then
+                    // coming back is not acted on, or an "away" picked on
+                    // another device showed this user available for a while.
                     if (!live)
                     {
                         _myStatusIsManual = status.Manual;
+                        _myStatusManualUnknown = false;
                     }
+                    else if (newStatus != MyStatus)
+                    {
+                        _myStatusManualUnknown = true;
+                        _lastPresenceRefreshAt = DateTime.MinValue;
+                    }
+                    MyStatus = newStatus;
                 }
                 // Written directly as well: MyStatus's change handler
                 // doesn't run when the value is unchanged.
