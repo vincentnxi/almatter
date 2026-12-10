@@ -295,7 +295,7 @@
                         </StackPanel>
                         <Button x:Name="NamedThemeButton" Classes="row-button" Width="280" HorizontalAlignment="Left" Command="{Binding ToggleThemeMenuCommand}">
                             <Border Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                                    CornerRadius="{DynamicResource SurfaceRadiusValue}" Padding="10,8">
+                                    CornerRadius="{DynamicResource RowRadiusValue}" Padding="10,8">
                                 <Grid ColumnDefinitions="Auto,*,Auto" DataContext="{Binding CurrentNamedThemeOption}">
                                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                         <Ellipse Width="14" Height="14" Fill="{Binding GroundDot}" Stroke="{DynamicResource DividerStrongBrush}" StrokeThickness="1.5" />
@@ -445,7 +445,7 @@
                                     <Button Classes="swatch-button" Margin="0,0,6,6" ToolTip.Tip="{Binding Name}"
                                             Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).SetAppIconTintCommand}"
                                             CommandParameter="{Binding Tint}">
-                                        <Border Width="64" Padding="3,4,3,3" CornerRadius="10" BorderThickness="2" BorderBrush="{Binding RingBrush}">
+                                        <Border Width="64" Padding="3,4,3,3" CornerRadius="{DynamicResource RowRadiusValue}" BorderThickness="2" BorderBrush="{Binding RingBrush}">
                                             <StackPanel Spacing="4" HorizontalAlignment="Center">
                                                 <Viewbox Width="40" Height="40">
                                                     <Canvas Width="256" Height="256">
@@ -692,7 +692,7 @@
                             <TextBlock Classes="setting-hint" Text="{Binding InstalledVersionText}" VerticalAlignment="Center" />
                             <Button Classes="row-button" Command="{Binding CheckForUpdatesNowCommand}">
                                 <Border BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1" Background="{DynamicResource BgPanelBrush}"
-                                        CornerRadius="{DynamicResource SurfaceRadiusValue}" Padding="12,5">
+                                        CornerRadius="{DynamicResource RowRadiusValue}" Padding="12,5">
                                     <TextBlock Text="{Binding T.CheckForUpdatesNow, Source={x:Static loc:Loc.Instance}}" FontSize="12.5" VerticalAlignment="Center" />
                                 </Border>
                             </Button>
@@ -708,7 +708,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="14" IsVisible="{Binding ShowUpdateCheckLink}">
                             <Button Classes="row-button" VerticalAlignment="Center" IsVisible="{Binding IsUpdateReady}"
                                     Command="{Binding RestartToUpdateCommand}" IsEnabled="{Binding CanRestartToUpdate}">
-                                <Border Background="{DynamicResource AccentBrush}" CornerRadius="{DynamicResource SurfaceRadiusValue}" Padding="12,5">
+                                <Border Background="{DynamicResource AccentBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="12,5">
                                     <TextBlock Text="{Binding UpdateRestartText}" Foreground="{DynamicResource OnAccentBrush}" FontSize="12.5" />
                                 </Border>
                             </Button>
@@ -736,7 +736,7 @@
                         </StackPanel>
                         <Button Classes="row-button" HorizontalAlignment="Left" Command="{Binding LogOutCommand}">
                             <Border BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1" Background="{DynamicResource BgPanelBrush}"
-                                    CornerRadius="{DynamicResource SurfaceRadiusValue}" Padding="12,7">
+                                    CornerRadius="{DynamicResource RowRadiusValue}" Padding="12,7">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Path Data="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"
                                           Stroke="{DynamicResource DangerBrush}" StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round"
@@ -796,7 +796,7 @@
                     <StackPanel Spacing="10">
                         <StackPanel Orientation="Horizontal" Spacing="14">
                             <Button Classes="row-button profile-save" HorizontalAlignment="Left" Command="{Binding SaveProfileCommand}" IsEnabled="{Binding CanSaveProfile}">
-                                <Border CornerRadius="{DynamicResource SurfaceRadiusValue}" Padding="16,7">
+                                <Border CornerRadius="{DynamicResource RowRadiusValue}" Padding="16,7">
                                     <TextBlock Text="{Binding T.ProfileSave, Source={x:Static loc:Loc.Instance}}" FontWeight="SemiBold" VerticalAlignment="Center" />
                                 </Border>
                             </Button>

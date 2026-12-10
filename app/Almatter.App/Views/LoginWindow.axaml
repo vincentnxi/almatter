@@ -83,7 +83,7 @@
                 IsDefault="True"
                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                 Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="SemiBold"
-                Padding="0,10" CornerRadius="8" Margin="0,18,0,0" />
+                Padding="0,10" CornerRadius="{DynamicResource RowRadiusValue}" Margin="0,18,0,0" />
 
         <!-- Each language named in itself, like the settings panel's picker. -->
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4" Margin="0,14,0,0">

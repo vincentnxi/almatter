@@ -543,7 +543,7 @@
         <!-- Flat inside the bar; only the button under the pointer lights up. -->
         <Style Selector="Border.bar-face">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RowRadiusValue}" />
         </Style>
         <Style Selector="Button.bar-action:pointerover Border.bar-face">
             <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
@@ -1320,7 +1320,7 @@
                                                                     ToolTip.Tip="{Binding T.Open, Source={x:Static loc:Loc.Instance}}"
                                                                     Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).OpenPictureCommand}"
                                                                     CommandParameter="{Binding}">
-                                                                <Border CornerRadius="13" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" BoxShadow="{DynamicResource CardShadow}">
+                                                                <Border CornerRadius="{DynamicResource RowRadiusValue}" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" BoxShadow="{DynamicResource CardShadow}">
                                                                     <Path Data="M15 3h6v6 M10 14 21 3 M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
                                                                           Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round"
                                                                           Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -1332,7 +1332,7 @@
                                                                         <Button Classes="row-button hover-reveal-btn" Width="26" Height="26" ToolTip.Tip="{Binding DownloadTip}"
                                                                                 Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).SaveAttachmentCommand}"
                                                                                 CommandParameter="{Binding}">
-                                                                            <Border CornerRadius="13" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" BoxShadow="{DynamicResource CardShadow}">
+                                                                            <Border CornerRadius="{DynamicResource RowRadiusValue}" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" BoxShadow="{DynamicResource CardShadow}">
                                                                                 <Panel>
                                                                                     <Path IsVisible="{Binding !IsJustSaved}" Data="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3"
                                                                                           Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round"
@@ -1387,7 +1387,7 @@
                                                                     </StackPanel>
                                                                 </Grid>
                                                             </Button>
-                                                            <Button Grid.Column="1" Classes="row-button" Width="30" Height="30" Margin="0,0,6,0" VerticalAlignment="Center" Background="Transparent" CornerRadius="15"
+                                                            <Button Grid.Column="1" Classes="row-button" Width="30" Height="30" Margin="0,0,6,0" VerticalAlignment="Center" Background="Transparent" CornerRadius="{DynamicResource RowRadiusValue}"
                                                                     ToolTip.Tip="{Binding DownloadTip}"
                                                                     Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).SaveAttachmentCommand}"
                                                                     CommandParameter="{Binding}">
@@ -1580,7 +1580,7 @@
                     HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,28,14"
                     Width="34" Height="34" ToolTip.Tip="{Binding T.JumpToLatest, Source={x:Static loc:Loc.Instance}}"
                     Command="{Binding ReturnToLiveTailCommand}">
-                <Border Width="34" Height="34" CornerRadius="17"
+                <Border Width="34" Height="34" CornerRadius="{DynamicResource RowRadiusValue}"
                         Background="{DynamicResource CardBgBrush}"
                         BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
                         BoxShadow="{DynamicResource PopoverShadow}">
@@ -1709,7 +1709,7 @@
                             </Button>
                         </StackPanel>
                         <Button Grid.Column="2" Classes="row-button" Margin="6,0,0,0" Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).SendMessageCommand}">
-                            <Border Width="30" Height="30" CornerRadius="7" Background="{DynamicResource AccentBrush}" BoxShadow="{DynamicResource RaisedShadow}">
+                            <Border Width="30" Height="30" CornerRadius="{DynamicResource RowRadiusValue}" Background="{DynamicResource AccentBrush}" BoxShadow="{DynamicResource RaisedShadow}">
                                 <Path Data="M3 11l18-8-8 18-2.5-7.5L3 11z" Fill="{DynamicResource OnAccentBrush}" Width="15" Height="15" Stretch="Uniform"
                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
@@ -1760,7 +1760,7 @@
                         HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,14,0"
                         Width="34" Height="34" ToolTip.Tip="{Binding T.Close, Source={x:Static loc:Loc.Instance}}"
                         Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).CloseThreadCommand}">
-                    <Border Width="34" Height="34" CornerRadius="17"
+                    <Border Width="34" Height="34" CornerRadius="{DynamicResource RowRadiusValue}"
                             Background="{DynamicResource CardBgBrush}"
                             BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
                             BoxShadow="{DynamicResource PopoverShadow}">
