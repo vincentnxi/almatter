@@ -244,6 +244,17 @@ public sealed partial class AppSettings : ObservableObject
     public partial double WindowHeight { get; set; } = 800;
 
     /// <summary>
+    /// The settings window's size, once the user has resized it by hand.
+    /// NaN until then: the window then sizes itself to its tallest page, so
+    /// no page needs a scroll bar.
+    /// </summary>
+    [ObservableProperty]
+    public partial double SettingsWindowWidth { get; set; } = double.NaN;
+
+    [ObservableProperty]
+    public partial double SettingsWindowHeight { get; set; } = double.NaN;
+
+    /// <summary>
     /// Where the window was, in screen coordinates. NaN means "never saved"
     /// — the first launch, which centres itself instead. The restore checks
     /// this against the screens actually attached: a position saved on a

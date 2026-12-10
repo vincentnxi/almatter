@@ -806,6 +806,7 @@
                             </Grid>
                         </Button>
                         <Button Grid.Column="1" Classes="row-button" ToolTip.Tip="{Binding T.SettingsTitle, Source={x:Static loc:Loc.Instance}}"
+                                AutomationProperties.Name="{Binding T.SettingsTitle, Source={x:Static loc:Loc.Instance}}"
                                 Command="{Binding OpenSettingsCommand}">
                             <!-- A bare gear. -->
                             <Border Width="28" Height="28" CornerRadius="0" Background="Transparent">

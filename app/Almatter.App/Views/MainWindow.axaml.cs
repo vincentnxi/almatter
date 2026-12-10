@@ -1798,7 +1798,15 @@ public partial class MainWindow : Window
             return;
         }
 
-        var window = new SettingsWindow(vm);
+        // The screen this window is on, less room for the settings window's
+        // own title bar: it opens centred over this one, so on that screen.
+        Size? available = null;
+        if (Screens.ScreenFromWindow(this) is { } screen)
+        {
+            var area = screen.WorkingArea.Size.ToSize(screen.Scaling);
+            available = new Size(area.Width, Math.Max(0, area.Height - 40));
+        }
+        var window = new SettingsWindow(vm, available);
         // Forgotten before the flag drops, so the flag's handler doesn't
         // try to close a window that is already gone.
         window.Closed += (_, _) =>
