@@ -1321,7 +1321,9 @@ async fn fetch_external_limited(
         .timeout(EXTERNAL_FETCH_TIMEOUT)
         .send()
         .await
-        .map_err(|e| if caused_by_private_address(&e) { ApiError::PrivateAddress } else { ApiError::Request(e) })?;
+        // Without the address: a picture's often carries an access token in
+        // its query, and this error ends up in the app's log.
+        .map_err(|e| if caused_by_private_address(&e) { ApiError::PrivateAddress } else { ApiError::Request(e.without_url()) })?;
     if !resp.status().is_success() {
         // What a stranger's server sends along with an error is neither worth
         // reading nor worth holding in memory.

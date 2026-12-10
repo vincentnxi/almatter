@@ -30,6 +30,16 @@ internal static class CrashLogger
     public static void Write(string source, Exception? ex) => Write(source, ex?.ToString() ?? "(no exception)");
 
     /// <summary>
+    /// A web address as it may go into the log: scheme, host and path only.
+    /// A link's query often carries an access token (a picture behind a
+    /// signed address), and the log is the file a user may be asked to send.
+    /// </summary>
+    public static string UrlForLog(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            ? uri.GetLeftPart(UriPartial.Path)
+            : "(not a web address)";
+
+    /// <summary>
     /// How large the log is allowed to get before the old half is thrown
     /// away. This file is appended to on every swallowed failure and on a
     /// few routine events besides, with nothing that ever shortened it — it

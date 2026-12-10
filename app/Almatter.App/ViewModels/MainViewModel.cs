@@ -5407,7 +5407,7 @@ public partial class MainViewModel : ViewModelBase
             }
             catch (Exception ex)
             {
-                CrashLogger.Write($"link preview: decode failed for {url} at {path}, retrying once", ex);
+                CrashLogger.Write($"link preview: decode failed for {CrashLogger.UrlForLog(url)}, retrying once", ex);
                 TryDeleteFile(path);
                 path = await _service.GetLinkPreviewImagePathAsync(url);
                 bitmap = await Task.Run(() => CardImageDecoder.DecodeToCover(path, LinkPreviewImageWidth, LinkPreviewImageHeight, scaling));
@@ -5418,7 +5418,7 @@ public partial class MainViewModel : ViewModelBase
         catch (Exception ex)
         {
             // That one preview just shows without an image.
-            CrashLogger.Write($"link preview: gave up on {url}", ex);
+            CrashLogger.Write($"link preview: gave up on {CrashLogger.UrlForLog(url)}", ex);
             RememberLinkPreviewImageFailure(url, ex);
             return null;
         }
