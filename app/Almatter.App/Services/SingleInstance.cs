@@ -65,9 +65,11 @@ internal static class SingleInstance
 
     /// <summary>
     /// True when this is the only running copy, which then owns the right to
-    /// run until it exits. False when another copy already runs.
+    /// run until it exits. False when another copy already runs — after
+    /// waiting up to <paramref name="wait"/> for it to end, for a copy started
+    /// by the one it replaces (an update), which is closing as this one starts.
     /// </summary>
-    public static bool TryClaim()
+    public static bool TryClaim(TimeSpan wait = default)
     {
         try
         {
@@ -75,7 +77,7 @@ internal static class SingleInstance
             bool owned;
             try
             {
-                owned = mutex.WaitOne(0);
+                owned = mutex.WaitOne(wait);
             }
             catch (AbandonedMutexException)
             {

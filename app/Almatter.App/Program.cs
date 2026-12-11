@@ -18,8 +18,11 @@ sealed class Program
         CrashLogger.Install();
 
         // Before Avalonia and before anything opens the cache or settings: a
-        // second copy only hands over to the running one, then exits.
-        if (!SingleInstance.TryClaim())
+        // second copy only hands over to the running one, then exits. A copy
+        // just put in place by an update (Linux, AppImageUpdate) was started
+        // by the one it replaces, which is closing: it waits for it instead.
+        var afterUpdate = OperatingSystem.IsLinux() && Array.IndexOf(args, AppImageUpdate.AfterUpdateArgument) >= 0;
+        if (!SingleInstance.TryClaim(afterUpdate ? TimeSpan.FromMinutes(1) : TimeSpan.Zero))
         {
             SingleInstance.SignalRunningInstance();
             return;

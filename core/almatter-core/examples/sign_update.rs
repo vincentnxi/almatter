@@ -54,9 +54,11 @@ fn sign(key: &SigningKey, installer: &Path, version: &str) -> Result<(), String>
     // The file must be the one for this version: signing 0.18.0's name onto
     // another installer is exactly the mistake the version in the message
     // exists to catch, so catch it here first.
-    let expected = format!("Almatter-Setup-{version}.exe");
-    if installer.file_name().and_then(|n| n.to_str()) != Some(expected.as_str()) {
-        return Err(format!("expected a file named {expected}, got {}", installer.display()));
+    // The Windows installer or the Linux AppImage (updates.rs, package_name).
+    let expected = [format!("Almatter-Setup-{version}.exe"), format!("Almatter-{version}-x86_64.AppImage")];
+    let name = installer.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    if !expected.iter().any(|e| e == name) {
+        return Err(format!("expected a file named {} or {}, got {}", expected[0], expected[1], installer.display()));
     }
     let digest = sha256_file(installer)?;
     let signature = key.sign(&signed_message(version, &digest));
@@ -68,7 +70,7 @@ fn sign(key: &SigningKey, installer: &Path, version: &str) -> Result<(), String>
     verify_installer_signature(version, &digest, &parse_signature(text.as_bytes())?, &keys)
         .map_err(|e| format!("{e} — is this the key the app was built with?"))?;
 
-    let sig_path = installer.with_file_name(format!("{expected}.sig"));
+    let sig_path = installer.with_file_name(format!("{name}.sig"));
     std::fs::write(&sig_path, text).map_err(|e| format!("cannot write {}: {e}", sig_path.display()))?;
     println!("sha256 {}", encode_hex(&digest));
     println!("signed {}", sig_path.display());

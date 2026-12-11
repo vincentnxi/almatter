@@ -24,6 +24,8 @@
       sign-update.ps1 -PublicKey          print the public half
       sign-update.ps1 -Installer path\Almatter-Setup-0.18.0.exe -Version 0.18.0
                                           write Almatter-Setup-0.18.0.exe.sig next to it
+      sign-update.ps1 -Installer path\Almatter-0.18.0-x86_64.AppImage -Version 0.18.0
+                                          the same for the Linux AppImage (each release signs both)
 
     Losing the key (no backup) does not break anything already installed,
     but the versions out there will refuse updates signed with a new key:

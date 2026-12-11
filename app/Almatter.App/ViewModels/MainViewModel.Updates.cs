@@ -21,6 +21,8 @@ namespace Almatter.App.ViewModels;
 /// installer in the background and checks its Ed25519 signature; once that
 /// passes, the banner offers "Restart to update", which checks the file once
 /// more, runs it silently and quits — the installer starts Almatter again.
+/// On Linux, in a copy started from its AppImage, the same click puts the
+/// new AppImage in place of the running one and starts it (AppImageUpdate).
 /// Nothing is installed without that click. Anywhere else, or when any step
 /// fails, the banner's button opens the release's page on GitHub as before.
 /// </summary>
@@ -33,8 +35,11 @@ public partial class MainViewModel
     /// Only a copy installed by the installer updates itself: one run from a
     /// build folder (a developer's) would install over the real one. The
     /// installer always puts Almatter in %LOCALAPPDATA%\Programs\Almatter.
+    /// On Linux, a copy started from its AppImage replaces that file.
     /// </summary>
-    private static readonly bool CanInstallUpdates = OperatingSystem.IsWindows() && IsInstalledCopy();
+    private static readonly bool CanInstallUpdates =
+        (OperatingSystem.IsWindows() && IsInstalledCopy())
+        || (OperatingSystem.IsLinux() && Services.AppImageUpdate.Running is not null);
 
     private static bool IsInstalledCopy()
     {
@@ -130,6 +135,14 @@ public partial class MainViewModel
             // Checked again now rather than trusted from the download: this
             // path is about to be run.
             var installer = await _service.DownloadUpdateAsync(update.Version);
+            if (OperatingSystem.IsLinux())
+            {
+                // The new AppImage replaces this one and is started at once;
+                // it waits for this copy to close (Program.Main).
+                Services.AppImageUpdate.InstallAndRestart(installer);
+                QuitForUpdateRequested?.Invoke(this, EventArgs.Empty);
+                return;
+            }
             var start = new ProcessStartInfo(installer) { UseShellExecute = false };
             // Progress window only, no questions; /AUTOUPDATE=1 has the
             // installer start Almatter again at the end (Almatter.iss).

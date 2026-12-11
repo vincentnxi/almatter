@@ -115,7 +115,7 @@ async fn download_update_with(version: &str, keys: &[VerifyingKey], dir: &Path) 
     // Rebuilt from the numbers: whatever came in, only digits and dots go
     // into the file names and addresses below.
     let version = format!("{major}.{minor}.{patch}");
-    let installer_name = format!("Almatter-Setup-{version}.exe");
+    let installer_name = package_name(&version);
     let signature_name = format!("{installer_name}.sig");
     let installer = dir.join(&installer_name);
     let signature_file = dir.join(&signature_name);
@@ -157,6 +157,17 @@ async fn download_update_with(version: &str, keys: &[VerifyingKey], dir: &Path) 
         let _ = std::fs::remove_file(&signature_file);
     }
     outcome.map(|()| DownloadedUpdate { version, path: installer })
+}
+
+/// The file a release carries for the system this core was built for: the
+/// Windows installer, or the Linux AppImage (x86-64 only so far). Both are
+/// signed the same way, so the checks above cover either.
+fn package_name(version: &str) -> String {
+    if cfg!(target_os = "linux") {
+        format!("Almatter-{version}-x86_64.AppImage")
+    } else {
+        format!("Almatter-Setup-{version}.exe")
+    }
 }
 
 /// The keys in `UPDATE_PUBLIC_KEYS`, read. Also what the signing tool checks
@@ -448,16 +459,17 @@ mod tests {
         let dir = scratch_dir("kept");
         let key = test_key(7);
         let installer = b"pretend installer";
-        std::fs::write(dir.join("Almatter-Setup-0.18.0.exe"), installer).unwrap();
-        std::fs::write(dir.join("Almatter-Setup-0.18.0.exe.sig"), encode_hex(&sign(&key, "0.18.0", installer).to_bytes())).unwrap();
-        std::fs::write(dir.join("Almatter-Setup-0.17.0.exe"), b"old").unwrap();
-        std::fs::write(dir.join("Almatter-Setup-0.18.0.exe.part"), b"half").unwrap();
+        let name = package_name("0.18.0");
+        std::fs::write(dir.join(&name), installer).unwrap();
+        std::fs::write(dir.join(format!("{name}.sig")), encode_hex(&sign(&key, "0.18.0", installer).to_bytes())).unwrap();
+        std::fs::write(dir.join(package_name("0.17.0")), b"old").unwrap();
+        std::fs::write(dir.join(format!("{name}.part")), b"half").unwrap();
 
         let got = download_update_with("v0.18.0", &[key.verifying_key()], &dir).await.unwrap();
-        assert_eq!(got, DownloadedUpdate { version: "0.18.0".into(), path: dir.join("Almatter-Setup-0.18.0.exe") });
+        assert_eq!(got, DownloadedUpdate { version: "0.18.0".into(), path: dir.join(&name) });
         let mut left: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
         left.sort();
-        assert_eq!(left, ["Almatter-Setup-0.18.0.exe", "Almatter-Setup-0.18.0.exe.sig"]);
+        assert_eq!(left, [name.clone(), format!("{name}.sig")]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -468,6 +480,12 @@ mod tests {
             assert!(download_update_with(bad, &[test_key(7).verifying_key()], &dir).await.is_err(), "{bad:?}");
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn each_system_fetches_its_own_package() {
+        let expected = if cfg!(target_os = "linux") { "Almatter-0.18.0-x86_64.AppImage" } else { "Almatter-Setup-0.18.0.exe" };
+        assert_eq!(package_name("0.18.0"), expected);
     }
 
     #[test]
