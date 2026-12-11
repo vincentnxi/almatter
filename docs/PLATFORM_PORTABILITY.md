@@ -88,10 +88,23 @@ contraire.
 
 `installer/` (script Inno Setup `Almatter.iss` + `build-installer.ps1`) est entièrement
 propre à Windows : publication `win-x64` en Native AOT, installation par utilisateur.
-Rien n'y est réutilisable tel quel. Pistes : macOS, un `.app` signé et notarié dans un
-`.dmg` ; Linux, AppImage ou Flatpak. Le script de publication devra aussi viser le bon
-RID (`osx-arm64`, `linux-x64`) et copier `libalmatter_ffi.dylib`/`.so` (voir le point 4
-ci-dessous).
+Rien n'y est réutilisable tel quel. Piste macOS : un `.app` signé et notarié dans un
+`.dmg`, publié pour `osx-arm64` avec `libalmatter_ffi.dylib`.
+
+**Linux : AppImage (depuis le 2026-12-11).** `packaging/linux/build-appimage.sh` produit
+`dist/Almatter-<version>-x86_64.AppImage` (~22 Mo) : cœur Rust en release, app en Native
+AOT `linux-x64`, AppDir (exécutable, `libalmatter_ffi.so`, `libSkiaSharp.so`,
+`libHarfBuzzSharp.so`, `almatter.desktop`, logo), puis `appimagetool`. Les outils
+(`appimagetool` 1.9.1 et le runtime statique `type2-runtime` 20251108, qui n'a pas
+besoin de libfuse2, absente d'Ubuntu 22.04 et suivants) sont épinglés par SHA-256.
+`packaging/linux/build-in-container.sh` lance ce script dans un conteneur `ubuntu:22.04`
+(podman ou docker) sur une copie propre des sources : c'est le système le plus ancien
+visé (choix du 2026-12-11 : Ubuntu 22.04, Debian 12, Mint 21 et suivants), et tout ce
+qui est compilé sur une machine plus récente exigerait sa glibc. Mesuré : l'exécutable
+et le cœur demandent glibc 2.34 au plus (22.04 a 2.35). `.github/workflows/build-appimage.yml`
+appelle le même script à chaque étiquette de version, avec une attestation de provenance
+comme pour l'installeur Windows. Pas d'entrée dans le menu des applications : l'AppImage
+se lance telle quelle.
 
 **Native AOT depuis le 2026-11-25** (`<PublishAot>` dans le csproj) : `dotnet publish`
 produit un exécutable natif qui embarque ce qu'il faut de .NET, donc rien à installer à
@@ -117,11 +130,20 @@ ferme ; l'installeur relance Almatter (`[Run]` avec `Check: IsAutoUpdate` dans
 c'est réservé à Windows et à une copie installée dans `%LOCALAPPDATA%\Programs\Almatter` ;
 ailleurs, le bandeau renvoie vers la page GitHub comme avant. L'installeur est écrit sans
 marque « provenant d'Internet » : la signature vérifiée remplace la question de
-SmartScreen. Pistes : macOS, Sparkle (qui a sa propre signature EdDSA) ou le même
-téléchargement suivi d'un remplacement du `.app` ; Linux, AppImageUpdate, ou laisser le
-gestionnaire de paquets/Flatpak s'en charger. La vérification de signature du cœur se
-réutilise telle quelle ; il faudrait signer chaque paquet de la même façon
-(`tools/sign-update.ps1` est, lui, propre à Windows : DPAPI pour garder la clé).
+SmartScreen.
+
+Linux (depuis le 2026-12-11) : le cœur télécharge `Almatter-<version>-x86_64.AppImage`
+et son `.sig` (`package_name` dans `updates.rs`), vérifiés exactement comme l'installeur.
+Seule une copie lancée depuis son AppImage se met à jour (`Services/AppImageUpdate.cs` :
+variables `APPIMAGE` et `APPDIR` posées par le runtime, recoupées avec le chemin du
+processus). Le clic remplace le fichier AppImage en place (copie à côté sous un nom
+caché, droits repris, puis renommage) et lance la nouvelle version avec
+`--after-update` : elle attend jusqu'à une minute que l'ancienne libère le verrou
+d'instance unique (`SingleInstance.TryClaim`) au lieu de lui passer la main. Chaque
+version doit donc publier l'AppImage et sa signature, faite par le même
+`tools/sign-update.ps1` sur le PC de l'auteur (la clé reste sous DPAPI, Windows) :
+l'outil signe n'importe quel fichier. Piste macOS : Sparkle (qui a sa propre signature
+EdDSA) ou le même téléchargement suivi d'un remplacement du `.app`.
 
 `dotnet build` (et donc `build-linux.yml` et le lancement en développement) n'est pas
 concerné : il produit toujours une version classique, compilée à la volée.
@@ -132,7 +154,20 @@ Sandbox ; l'équivalent ailleurs serait une VM ou un conteneur propre.
 (section limitée à la cible `x86_64-pc-windows-msvc`, sans effet sur les autres OS). Sur
 Linux, l'équivalent à surveiller est la version de glibc de la machine de build : compiler
 sur une distribution trop récente rend le `.so` inutilisable sur les machines plus
-anciennes visées par le projet.
+anciennes visées par le projet (d'où le conteneur `ubuntu:22.04`, voir plus haut).
+
+**TLS : rustls sous Linux, celui du système ailleurs** (`core/almatter-core/Cargo.toml`,
+dépendances par cible). Windows (et macOS) gardent `native-tls`, donc SChannel, tenu à
+jour par Windows Update. Sous Linux, `native-tls` voulait dire l'OpenSSL du système, dont
+le nom de bibliothèque change à chaque version majeure : Ubuntu 22.04 n'a que
+`libssl.so.3`, Ubuntu 26.10 que `libssl.so.4` — une même AppImage ne pouvait pas
+démarrer sur les deux. rustls (avec aws-lc-rs) est intégré au cœur ; les certificats
+restent ceux du système (`rustls-platform-verifier` pour HTTPS, `rustls-native-certs`
+pour le WebSocket), donc une racine d'entreprise installée sur la machine reste
+reconnue. Le test `untrusted_certificates_are_refused` (ignoré par défaut, il passe par
+badssl.com : `cargo test -p almatter-core untrusted -- --ignored`) vérifie sur chaque
+système que les certificats expirés, auto-signés, au mauvais nom ou d'une autorité
+inconnue sont refusés par l'API, les aperçus de liens et le WebSocket.
 
 ## Déjà cross-platform, à ne pas confondre
 
@@ -197,8 +232,8 @@ Reste à faire :
    existe — mais il ne sait pas afficher de notification, d'où l'interface.
 4. Mesurer le rendu processeur contre carte graphique avant de choisir le défaut
    (`X11PlatformOptions` dans `Program.cs`, qui ne règle aujourd'hui que Windows).
-5. Empaqueter (AppImage ou Flatpak), en compilant le cœur sur une distribution assez
-   ancienne pour la glibc des machines visées.
+5. ~~Empaqueter~~ : AppImage construite dans un conteneur `ubuntu:22.04`, avec mise à
+   jour automatique signée (2026-12-11, voir « Installation »). Pas encore publiée.
 
 Rien de ce qui précède ne touche au cœur Rust ni à la logique métier des ViewModels —
 le travail de portage est localisé à ces quelques points d'intégration OS.
