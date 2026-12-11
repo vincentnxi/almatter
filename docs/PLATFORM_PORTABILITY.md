@@ -139,17 +139,18 @@ anciennes visées par le projet.
 - **Collage qui conserve les liens** (`Services/LinkAwarePaste.cs`) : passe par le
   presse-papiers d'Avalonia. Le nom du format HTML est choisi par OS (`HTML Format` sous
   Windows, `text/html` sous Linux, `public.html` sous macOS) et lu en octets. Vérifié sous
-  Windows avec du HTML écrit comme par un navigateur (UTF-8, accents, tirets, émoji). **Non
-  testé** sous Linux/macOS : l'extraction du fragment se replie sur le HTML entier quand les
-  marqueurs `StartFragment` propres à Windows sont absents, ce qui devrait suffire, à vérifier.
+  Windows avec du HTML écrit comme par un navigateur (UTF-8, accents, tirets, émoji). Sous
+  Linux, l'extraction du fragment se replie sur le HTML entier (pas de marqueurs
+  `StartFragment`) : vérifié sur Ubuntu 26.10 le 2026-12-11, liens conservés. **Non testé**
+  sous macOS.
 - **Collage d'images et de fichiers en pièces jointes** (`Services/ClipboardAttachments.cs`) :
   presse-papiers d'Avalonia (`TryGetFilesAsync`, `TryGetBitmapAsync`), image réenregistrée en
-  PNG dans `Path.GetTempPath()/Almatter/pasted-images`. Aucun appel Windows. Vérifié sous
-  Windows uniquement. **À tester** sous Linux/macOS : que les gestionnaires de fichiers
-  (Nautilus, Dolphin, Finder) exposent bien la copie de fichiers comme fichiers et non
-  comme simple texte de chemins, et que les captures d'écran arrivent au format `Bitmap`
-  (sous X11/Wayland, `image/png`). La règle « image sans texte = image collée » (pour qu'un
-  copier depuis Word/Excel reste du texte) devrait valoir aussi pour LibreOffice.
+  PNG dans `Path.GetTempPath()/Almatter/pasted-images`. Aucun appel Windows. Vérifié sur
+  Ubuntu 26.10 (GNOME, Wayland) le 2026-12-11 : capture d'écran collée, un ou deux fichiers
+  copiés depuis Nautilus arrivent bien comme fichiers, et le glisser-déposer
+  (`MainWindow.axaml.cs`) fonctionne aussi, avec un ou deux fichiers. **Encore à tester** :
+  Dolphin/KDE, Finder/macOS, et la règle « image sans texte = image collée » (pour qu'un
+  copier depuis Word/Excel reste du texte) avec LibreOffice.
 - **Décodage des images d'aperçu de lien** (`ViewModels/CardImageDecoder.cs`) : SkiaSharp,
   livré avec Avalonia sur les trois OS.
 - **Suivi du thème clair/sombre du système** (`Services/SystemTheme.cs`) : passe par
@@ -185,8 +186,9 @@ sans correction nécessaire (voir « Premier lancement sous Linux » plus haut).
 
 Reste à faire :
 
-1. Passer en revue les points « à tester » de la section suivante (collage avec liens,
-   gestionnaire de fichiers, polices) maintenant qu'une machine Linux est disponible.
+1. ~~Passer en revue les points « à tester » de la section suivante (collage avec liens,
+   gestionnaire de fichiers, polices)~~ : fait sur Ubuntu 26.10 le 2026-12-11 (seul
+   correctif nécessaire : les émojis en couleur). Restent KDE et macOS.
 2. ~~Mémoriser la session~~ : fait sous Linux le 2026-12-11 (trousseau du bureau, sans
    repli sur un fichier). Reste à vérifier sous KDE et Xfce.
 3. ~~Écrire l'implémentation Linux de `IDesktopNotifier` (D-Bus)~~ : fait le 2026-12-11,
