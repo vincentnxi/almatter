@@ -163,8 +163,8 @@ public static class NamedThemes
         // On the conversation: text 8,8:1, secondary 6,5:1, dim 5,2:1
         // (4,7:1 in the composer). Miasma has no true red (its "red" is a
         // brown), so the danger red is a fallen-leaf one of ours. The
-        // selected row is a warm brown-grey with Miasma's wheat as its ink,
-        // 7,6:1, whatever the accent.
+        // selected row follows the accent (see AutumnAccents); Rouille's
+        // is the default here.
         new()
         {
             Id = AppNamedTheme.Automne, Name = "Automne", IsDark = true,
@@ -172,7 +172,7 @@ public static class NamedThemes
             Outline = "#33332f", Text = "#c2c2b0", Secondary = "#a6a696", Dim = "#949485",
             Accent = "#BB7744", OnAccent = "#1A1A19", AccentText = "#D08A5A",
             Danger = "#d67a5e", Warning = "#c9a554", Online = "#7fa67f",
-            SelectedRow = "#33302a", SelectedInk = "#d7c483",
+            SelectedRow = "#3a2d22", SelectedInk = "#d9a17b",
         },
     ];
 
@@ -187,7 +187,7 @@ public static class NamedThemes
         {
             return palette;
         }
-        var (fill, onFill, text) = AutumnAccents.Colors(AutumnAccents.Known(accent));
-        return palette with { Accent = fill, OnAccent = onFill, AccentText = text };
+        var (fill, onFill, text, row, rowInk) = AutumnAccents.Colors(AutumnAccents.Known(accent));
+        return palette with { Accent = fill, OnAccent = onFill, AccentText = text, SelectedRow = row, SelectedInk = rowInk };
     }
 }

@@ -28,16 +28,20 @@ public enum AutumnAccent
 /// - Mousse: Miasma's #5F875F carries neither dark nor light text at 4,5:1,
 ///   so the fill is lifted a touch to #6A926A (dark text 4,9:1) and links
 ///   take #7FA67F (5,8:1).
+///
+/// Row and RowInk tint the selected channel row: the fill mixed one part in
+/// five into the #1a1a19 sidebar (as far from it as the old neutral row),
+/// with the accent lightened by a fifth as its ink, 5,9:1 to 6,2:1.
 /// </summary>
 public static class AutumnAccents
 {
     public static readonly AutumnAccent[] All = [AutumnAccent.Rouille, AutumnAccent.Or, AutumnAccent.Mousse];
 
-    public static (string Fill, string OnFill, string? Text) Colors(AutumnAccent accent) => accent switch
+    public static (string Fill, string OnFill, string? Text, string Row, string RowInk) Colors(AutumnAccent accent) => accent switch
     {
-        AutumnAccent.Or => ("#C9A554", "#1A1A19", null),
-        AutumnAccent.Mousse => ("#6A926A", "#1A1A19", "#7FA67F"),
-        _ => ("#BB7744", "#1A1A19", "#D08A5A"),
+        AutumnAccent.Or => ("#C9A554", "#1A1A19", null, "#3d3625", "#d4b776"),
+        AutumnAccent.Mousse => ("#6A926A", "#1A1A19", "#7FA67F", "#2a3229", "#99b899"),
+        _ => ("#BB7744", "#1A1A19", "#D08A5A", "#3a2d22", "#d9a17b"),
     };
 
     /// <summary>A saved value this version knows, or Rouille.</summary>
