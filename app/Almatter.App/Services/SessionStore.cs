@@ -9,9 +9,12 @@ namespace Almatter.App.Services;
 
 /// <summary>
 /// Remembers the logged-in session across restarts, so the app doesn't ask
-/// for a password every time it's relaunched. Encrypted with Windows'
+/// for a password every time it's relaunched. On Windows, encrypted with
 /// DPAPI (ProtectedData, scoped to the current Windows user account) —
-/// only this Windows user, on this machine, can ever decrypt the file.
+/// only this Windows user, on this machine, can ever decrypt the file. On
+/// Linux, kept in the desktop's keyring (<see cref="LinuxSecretStore"/>);
+/// with no keyring the session is simply not remembered, never written to
+/// disk in clear.
 /// Stores the session token, never the password itself: the password is
 /// only ever used once, for the login call that produces this token.
 /// </summary>
@@ -31,8 +34,22 @@ internal static class SessionStore
 
     public static void Save(Session session)
     {
-        // DPAPI exists on Windows only. Until the other systems get their own
-        // secure storage (see docs/PLATFORM_PORTABILITY.md) the session is not
+        if (OperatingSystem.IsLinux())
+        {
+            try
+            {
+                // Wiped by the store once written.
+                LinuxSecretStore.StoreInBackground(JsonSerializer.SerializeToUtf8Bytes(session, StorageJsonContext.Default.Session));
+            }
+            catch
+            {
+                // Not being able to remember the session just means a normal login next time.
+            }
+            return;
+        }
+
+        // DPAPI exists on Windows only. Until macOS gets its own secure
+        // storage (see docs/PLATFORM_PORTABILITY.md) the session is not
         // remembered there, rather than written to disk unencrypted.
         if (!OperatingSystem.IsWindows())
         {
@@ -58,6 +75,26 @@ internal static class SessionStore
 
     public static Session? Load()
     {
+        if (OperatingSystem.IsLinux())
+        {
+            if (LinuxSecretStore.Load() is not { } secret)
+            {
+                return null;
+            }
+            try
+            {
+                return JsonSerializer.Deserialize(secret, StorageJsonContext.Default.Session);
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(secret);
+            }
+        }
+
         if (!OperatingSystem.IsWindows())
         {
             return null;
@@ -80,6 +117,12 @@ internal static class SessionStore
 
     public static void Clear()
     {
+        if (OperatingSystem.IsLinux())
+        {
+            LinuxSecretStore.Delete();
+            return;
+        }
+
         try
         {
             File.Delete(FilePath);

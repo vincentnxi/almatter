@@ -127,5 +127,9 @@
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
+    <!-- D-Bus for the Linux keyring (Services/LinuxSecretStore.cs). Already
+         shipped by Avalonia.FreeDesktop; named here because the app now calls it
+         directly. Keep in step with the version Avalonia brings. -->
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
   </ItemGroup>
 </Project>
