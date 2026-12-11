@@ -146,8 +146,10 @@ internal static class ThemeResources
 
         // The header's shadow over the messages, in place of its bottom line.
         // A thin strip, so cheap to redraw as the messages scroll under it.
-        // Without shadows (performance mode) the plain line comes back.
-        var headerShadow = headerTitle && shadows;
+        // Without shadows (performance mode) the plain line comes back. Not
+        // tied to the title bar being dropped: under the system's own title
+        // bar (Linux, macOS) the header casts it over the messages the same way.
+        var headerShadow = isMainWindow && shadows;
         resources["HeaderShadow"] = !headerShadow ? default
             : BoxShadows.Parse(theme.IsDark ? "0 10 18 -8 #BF000000, 0 2 4 -1 #59000000" : "0 8 16 -8 #47101114, 0 1 3 0 #14101114");
         resources["HeaderBorderThickness"] = new Thickness(0, 0, 0, headerShadow ? 0 : 1);
