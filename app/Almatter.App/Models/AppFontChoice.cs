@@ -69,6 +69,32 @@ public static class AppFonts
     /// </summary>
     public static readonly List<FontFallback> EmojiFallbacks = [];
 
+    /// <summary>
+    /// The system's colour emoji font on Linux, asked first for characters the
+    /// app's font lacks. Without it fontconfig answers with its default sans
+    /// font when that font has the character: on Ubuntu, DejaVu Sans holds the
+    /// smileys (U+1F600–1F64F) in black and white, so 😀 came out monochrome
+    /// while 🎉 was in colour. Windows puts Segoe UI Emoji first by itself.
+    /// Null when the font is not installed, or on another system: the
+    /// platform's own fallback then decides, as before.
+    /// </summary>
+    private static readonly System.Lazy<FontFamily?> LinuxColorEmoji = new(static () =>
+    {
+        if (!System.OperatingSystem.IsLinux())
+        {
+            return null;
+        }
+        const string name = "Noto Color Emoji";
+        foreach (var family in FontManager.Current.SystemFonts)
+        {
+            if (family.Name == name)
+            {
+                return new FontFamily(name);
+            }
+        }
+        return null;
+    });
+
     /// <summary>The bare stack, for drawing a font's name in that font. Leaves the emoji fallback alone.</summary>
     public static FontFamily Preview(AppFontChoice choice) => FontFamily.Parse(StackFor(choice));
 
@@ -89,13 +115,15 @@ public static class AppFonts
         if (emoji != AppEmojiStyle.Twemoji)
         {
             EmojiFallbacks.Clear();
+            if (LinuxColorEmoji.Value is { } colorEmoji)
+            {
+                EmojiFallbacks.Add(new FontFallback { FontFamily = colorEmoji });
+            }
             return FontFamily.Parse(stack);
         }
 
-        if (EmojiFallbacks.Count == 0)
-        {
-            EmojiFallbacks.Add(new FontFallback { FontFamily = new FontFamily(TwemojiFamily) });
-        }
+        EmojiFallbacks.Clear();
+        EmojiFallbacks.Add(new FontFallback { FontFamily = new FontFamily(TwemojiFamily) });
 
         // Twemoji is reached through EmojiFallbacks, not through the stack.
         // Inside the stack it only works behind a bundled font: behind a

@@ -49,7 +49,8 @@ sealed class Program
             .WithDeveloperTools()
 #endif
             .WithInterFont()
-            // Empty unless the Twemoji emoji style is on (see AppFonts.Resolve).
+            // Twemoji when that emoji style is on; on Linux otherwise the
+            // system's colour emoji font; else empty (see AppFonts.Resolve).
             .With(new Avalonia.Media.FontManagerOptions { FontFallbacks = Models.AppFonts.EmojiFallbacks })
             .LogToTrace();
 

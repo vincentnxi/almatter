@@ -166,6 +166,12 @@ anciennes visées par le projet.
   une pile `Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, Liberation Mono, Courier New`,
   qui prend la première présente — Menlo sur macOS, DejaVu/Liberation sur la plupart des
   Linux. Rien à faire au portage, sauf si une distribution n'a aucune des deux.
+- **Émojis sous Linux** (`Models/AppFontChoice.cs`, `LinuxColorEmoji`) : laissé à
+  fontconfig, Avalonia prenait DejaVu Sans pour les visages (U+1F600–1F64F), dessinés en
+  noir et blanc. Quand « Noto Color Emoji » est installée, elle passe donc en premier
+  repli (style d'émoji « Système » seulement ; Twemoji reste prioritaire s'il est choisi).
+  Vérifié sur Ubuntu 26.10 le 2026-12-11. Les familles (👨‍👩‍👧) y sortent en silhouettes
+  sur fond gris : c'est le dessin de Google depuis 2023, pas un défaut d'Almatter.
 
 ## Point d'entrée pour la reprise
 
