@@ -22,7 +22,8 @@ desktop app is an Electron wrapper that routinely uses 500–600 MB of memory; A
 aims to do the everyday work — reading, writing, threads, search, notifications — in a
 fraction of that, and to stay usable on older machines.
 
-> **Status: early pre-release (0.28.2).** It is used daily, but expect rough edges.
+> **Status: early pre-release (0.29.0).** It is used daily, but expect rough edges.
+> Runs on **Windows** and, since 0.29.0, on **Linux** (AppImage).
 > The interface is available **in English and French**, switchable in the settings.
 
 ## Features
@@ -52,6 +53,9 @@ fraction of that, and to stay usable on older machines.
   messages, replies in your threads, links to your messages, reactions) marked 🔔, with a
   green @ or speech-bubble badge on the sender's picture, and the only ones that make a sound, unless you ask for a sound on every message, and no notification at all while your status is "do not disturb" — an unread badge on the taskbar icon, a title bar that
   follows the theme.
+- **Linux integration** — the same notifications (marks, badge, sound, click to open the
+  message) through the desktop's notification service, the session kept in the desktop's
+  keyring, colour emoji.
 - **Appearance** — light and dark themes (or follow Windows), six accent colours, a
   reduced-contrast mode, nine named colour themes (Aube and Crépuscule on a gradient, Salon in
   slate greys, light or dark, Nord, Escale in navy and tangerine, Cardamome, Automne in warm fog greys with a rust, gold or moss accent, Papier in warm paper and stone greys, Graphite, light with a dark sidebar or dark), message text size set to the half point, a choice
@@ -65,9 +69,11 @@ fraction of that, and to stay usable on older machines.
 - Sign-in with **multi-factor authentication or SSO** (GitLab, SAML, Office 365…).
   Only username/e-mail and password work today.
 - Multiple servers or teams at once, calls, boards, playbooks and plugins.
-- macOS and Linux — see [Other platforms](#other-platforms-en).
+- macOS — see [Other platforms](#other-platforms-en).
 
 ## Install
+
+### Windows
 
 **Requirements:** Windows 10 or 11, 64-bit (x64).
 
@@ -93,6 +99,30 @@ Running a newer installer over the existing install also works, as before.
 delete your data (saved sign-in, settings, cached messages). That data lives in
 `%LOCALAPPDATA%\Almatter`.
 
+### Linux
+
+**Requirements:** a 64-bit (x86-64) distribution from Ubuntu 22.04, Debian 12, Fedora 35,
+Linux Mint 21 or later (glibc 2.34 or newer). To stay signed in between launches, a
+desktop keyring (GNOME Keyring, KWallet, KeePassXC…); without one, Almatter asks for your
+password at each start. Tested on Ubuntu with GNOME; other desktops should work but are
+not checked yet.
+
+1. Download `Almatter-<version>-x86_64.AppImage` from the
+   [Releases page](https://github.com/vincentnxi/almatter/releases).
+2. Make it executable — in the file's *Properties* in the file manager (the wording varies by desktop), or
+   `chmod +x Almatter-*.AppImage` — and open it.
+
+Nothing else needs to be installed, and nothing is installed: the AppImage is the whole
+program. It does not add itself to the applications menu. If it doesn't start on a
+system without FUSE, run it with `--appimage-extract-and-run`.
+
+**Updates install themselves**, as on Windows: the new AppImage is checked against the
+author's signature, then replaces the file you started, under the same name, and starts
+— the folder it sits in must be writable by you.
+
+**Uninstalling** is deleting the AppImage. Your data lives in `~/.local/share/Almatter`
+and `~/.local/share/almatter`; the saved sign-in is the keyring item "Almatter — session".
+
 ## Privacy and security
 
 - There is **no telemetry, analytics or third-party service**. Almatter talks to the
@@ -105,12 +135,14 @@ delete your data (saved sign-in, settings, cached messages). That data lives in
   the check can be turned off in the settings (General).
 - An update is installed only if it carries an Ed25519 signature from the author's key,
   which never leaves the author's PC (it is not on GitHub). The key's public half is built
-  into Almatter, which checks the downloaded installer against it, and checks it again
-  right before running it. A signature also names its version, so an older installer
-  cannot be passed off as a newer one. Nothing is installed until you click *Restart to
-  update*.
-- Your password is never stored. The session token is saved encrypted with Windows' data
-  protection API (DPAPI), readable only by your Windows account.
+  into Almatter, which checks the downloaded installer (or AppImage) against it, and
+  checks it again right before running it. A signature also names its version, so an
+  older installer cannot be passed off as a newer one. Nothing is installed until you
+  click *Restart to update*.
+- Your password is never stored. On Windows, the session token is saved encrypted with
+  Windows' data protection API (DPAPI), readable only by your Windows account. On Linux,
+  it is kept in the desktop's keyring, which is encrypted with your login password; it is
+  never written to a file.
 - Messages are cached on your disk so they open instantly and remain readable offline.
 - Found a security problem? Please report it privately — see [SECURITY.md](SECURITY.md).
 
@@ -122,6 +154,7 @@ core/                  Rust workspace
   almatter-ffi/        C-compatible library (almatter_ffi.dll) exposing the core
 app/Almatter.App/      Desktop app: Avalonia UI, MVVM, calls the core through P/Invoke
 installer/             Inno Setup script, build and Windows Sandbox test scripts
+packaging/linux/       Linux AppImage build scripts
 design/                Interface mockups the UI was designed from
 docs/                  Project notes (platform portability)
 licenses/              Licences of bundled third-party assets
@@ -129,7 +162,9 @@ tools/                 Code generators (the standard emoji shortcode table)
 ```
 
 All networking, caching and synchronisation happen in the Rust core, which contains no
-`unsafe` code (`#![forbid(unsafe_code)]`) and no operating-system-specific code. The UI
+`unsafe` code (`#![forbid(unsafe_code)]`) and no operating-system-specific code beyond
+choosing its TLS library (the system's on Windows, rustls on Linux) and which update file
+to fetch. The UI
 exchanges JSON with it through a single FFI entry point. The C# side keeps OS-specific
 code to a few isolated integration points.
 
@@ -213,15 +248,27 @@ This builds the Rust core in release mode, publishes the app for `win-x64` with 
 [Windows Sandbox](https://learn.microsoft.com/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-overview)
 and checks that the app starts.
 
+### Build the Linux AppImage
+
+```sh
+packaging/linux/build-in-container.sh
+```
+
+This needs podman or docker. It builds inside an `ubuntu:22.04` container, the oldest
+system the AppImage supports, from a clean copy of the sources, and writes
+`dist/Almatter-<version>-x86_64.AppImage`. `packaging/linux/build-appimage.sh` is the
+build itself, for a machine that already has Rust, the .NET 11 SDK and `clang`.
+
 <a id="other-platforms-en"></a>
 
 ## Other platforms
 
-Almatter targets Windows only for now, but it was built to be portable: the Rust core and
-the Avalonia views run on macOS and Linux as they are. What remains Windows-specific
-(notifications, taskbar badge, title bar colour, secure session storage, the installer) is
-listed in [docs/PLATFORM_PORTABILITY.md](docs/PLATFORM_PORTABILITY.md) (in French), with a
-suggested approach for each OS.
+On Linux, a few things differ from Windows: the window keeps the system's own title bar,
+and there is no icon in the notification area or badge on a taskbar icon. Almatter was
+built to be portable: the Rust core and the Avalonia views run on macOS as they are too,
+but there is no macOS package yet. What is specific to each system is listed in
+[docs/PLATFORM_PORTABILITY.md](docs/PLATFORM_PORTABILITY.md) (in French), with a suggested
+approach for macOS.
 
 ## Licence
 
@@ -253,7 +300,8 @@ de mémoire. Almatter vise à assurer l'usage quotidien — lire, écrire, suivr
 chercher, recevoir les notifications — pour une fraction de cette consommation, et à
 rester utilisable sur des machines anciennes.
 
-> **État : préversion (0.28.2).** Utilisé au quotidien, mais tout n'est pas encore poli.
+> **État : préversion (0.29.0).** Utilisé au quotidien, mais tout n'est pas encore poli.
+> Fonctionne sous **Windows** et, depuis la 0.29.0, sous **Linux** (AppImage).
 > L'interface est disponible **en français et en anglais**, au choix dans les réglages.
 
 ## Fonctionnalités
@@ -287,6 +335,9 @@ rester utilisable sur des machines anciennes.
   destinées (mentions, messages privés, réponses dans vos fils, liens vers vos messages,
   réactions) marquées 🔔, avec une pastille verte @ ou bulle sur la photo de l'auteur, et seules à faire du bruit, sauf si vous demandez un son pour tous les messages, et aucune quand votre statut est « Ne pas déranger » —, pastille de non-lus sur l'icône de
   la barre des tâches, barre de titre assortie au thème.
+- **Intégration à Linux** — les mêmes notifications (marques, pastille, son, clic qui
+  ouvre le message) par le service de notifications du bureau, la session gardée dans le
+  trousseau du bureau, les émojis en couleur.
 - **Apparence** — thèmes clair et sombre (ou celui de Windows), six couleurs
   d'accentuation, mode contraste réduit, neuf thèmes de couleurs (Aube et Crépuscule en
   dégradé, Salon en gris ardoise, clair ou sombre, Nord, Escale en bleu marine et mandarine, Cardamome, Automne en gris chauds de brume avec un accent rouille, or ou mousse, Papier en gris chauds de papier et de pierre, Graphite, clair à colonne sombre ou sombre), taille du texte des
@@ -301,9 +352,11 @@ rester utilisable sur des machines anciennes.
 - La connexion avec **double authentification ou SSO** (GitLab, SAML, Office 365…).
   Seuls l'identifiant (ou l'e-mail) et le mot de passe fonctionnent aujourd'hui.
 - Plusieurs serveurs ou équipes à la fois, les appels, Boards, Playbooks et les plugins.
-- macOS et Linux — voir [Autres plateformes](#autres-plateformes).
+- macOS — voir [Autres plateformes](#autres-plateformes).
 
 ## Installation
+
+### Windows
 
 **Configuration requise :** Windows 10 ou 11, 64 bits (x64).
 
@@ -331,6 +384,32 @@ Lancer un nouvel installeur par-dessus l'installation existante fonctionne toujo
 supprimer aussi vos données (connexion enregistrée, réglages, messages en cache). Ces
 données se trouvent dans `%LOCALAPPDATA%\Almatter`.
 
+### Linux
+
+**Configuration requise :** une distribution 64 bits (x86-64) à partir d'Ubuntu 22.04,
+Debian 12, Fedora 35 ou Linux Mint 21 (glibc 2.34 ou plus récente). Pour rester connecté
+d'un lancement à l'autre, un trousseau de bureau (GNOME Keyring, KWallet, KeePassXC…) ;
+sans lui, Almatter demande votre mot de passe à chaque démarrage. Testé sur Ubuntu avec
+GNOME ; les autres bureaux devraient fonctionner mais ne sont pas encore vérifiés.
+
+1. Téléchargez `Almatter-<version>-x86_64.AppImage` depuis la
+   [page des versions](https://github.com/vincentnxi/almatter/releases).
+2. Rendez-le exécutable — dans les *Propriétés* du fichier, dans le gestionnaire de
+   fichiers (l'intitulé varie selon le bureau), ou `chmod +x Almatter-*.AppImage` — puis ouvrez-le.
+
+Rien d'autre à installer, et rien ne s'installe : l'AppImage est le programme entier.
+Elle ne s'ajoute pas au menu des applications. Si elle ne démarre pas sur un système sans
+FUSE, lancez-la avec `--appimage-extract-and-run`.
+
+**Les mises à jour s'installent d'elles-mêmes**, comme sous Windows : la nouvelle AppImage
+est vérifiée avec la signature de l'auteur, puis remplace le fichier que vous avez lancé,
+sous le même nom, et démarre — le dossier où il se trouve doit vous être accessible en
+écriture.
+
+**Désinstaller**, c'est supprimer l'AppImage. Vos données se trouvent dans
+`~/.local/share/Almatter` et `~/.local/share/almatter` ; la connexion enregistrée est
+l'élément « Almatter — session » du trousseau.
+
 ## Confidentialité et sécurité
 
 - **Aucune télémétrie, aucune mesure d'audience, aucun service tiers.** Almatter
@@ -344,13 +423,14 @@ données se trouvent dans `%LOCALAPPDATA%\Almatter`.
   sur vous n'est envoyé, et la vérification se désactive dans les réglages (Général).
 - Une mise à jour n'est installée que si elle porte une signature Ed25519 faite avec la
   clé de l'auteur, qui ne quitte jamais son PC (elle n'est pas sur GitHub). La partie
-  publique de cette clé est intégrée à Almatter, qui vérifie l'installeur téléchargé
-  puis le vérifie de nouveau juste avant de le lancer. La signature nomme aussi la
-  version, si bien qu'un installeur plus ancien ne peut pas se faire passer pour un plus
-  récent. Rien ne s'installe avant votre clic sur *Redémarrer pour mettre à jour*.
-- Votre mot de passe n'est jamais enregistré. Le jeton de session est chiffré avec la
-  protection de données de Windows (DPAPI) et lisible uniquement par votre compte
-  Windows.
+  publique de cette clé est intégrée à Almatter, qui vérifie l'installeur (ou l'AppImage)
+  téléchargé puis le vérifie de nouveau juste avant de le lancer. La signature nomme
+  aussi la version, si bien qu'un installeur plus ancien ne peut pas se faire passer pour
+  un plus récent. Rien ne s'installe avant votre clic sur *Redémarrer pour mettre à jour*.
+- Votre mot de passe n'est jamais enregistré. Sous Windows, le jeton de session est
+  chiffré avec la protection de données de Windows (DPAPI) et lisible uniquement par
+  votre compte Windows. Sous Linux, il est gardé dans le trousseau du bureau, chiffré avec
+  votre mot de passe de session ; il n'est jamais écrit dans un fichier.
 - Les messages sont mis en cache sur le disque pour s'ouvrir instantanément et rester
   lisibles hors ligne.
 - Vous avez trouvé un problème de sécurité ? Merci de le signaler en privé — voir
@@ -364,6 +444,7 @@ core/                  Espace de travail Rust
   almatter-ffi/        Bibliothèque compatible C (almatter_ffi.dll) qui expose le cœur
 app/Almatter.App/      Application de bureau : interface Avalonia, MVVM, appelle le cœur par P/Invoke
 installer/             Script Inno Setup, scripts de fabrication et de test en Windows Sandbox
+packaging/linux/       Scripts de fabrication de l'AppImage Linux
 design/                Maquettes à partir desquelles l'interface a été conçue
 docs/                  Notes du projet (portabilité)
 licenses/              Licences des ressources tierces embarquées
@@ -372,7 +453,8 @@ tools/                 Générateurs de code (table des raccourcis emoji standar
 
 Le réseau, le cache et la synchronisation sont entièrement pris en charge par le cœur
 Rust, qui ne contient ni code `unsafe` (`#![forbid(unsafe_code)]`) ni code propre à un
-système d'exploitation. L'interface échange du JSON avec lui par un point d'entrée FFI
+système d'exploitation, hormis le choix de sa bibliothèque TLS (celle du système sous
+Windows, rustls sous Linux) et du fichier de mise à jour à télécharger. L'interface échange du JSON avec lui par un point d'entrée FFI
 unique. Côté C#, le code propre à Windows est cantonné à quelques points d'intégration
 isolés.
 
@@ -459,16 +541,27 @@ produit `installer\output\Almatter-Setup-<version>.exe`. Le numéro de version p
 [Windows Sandbox](https://learn.microsoft.com/fr-fr/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-overview)
 vierge et vérifie que l'application démarre.
 
+### Fabriquer l'AppImage Linux
+
+```sh
+packaging/linux/build-in-container.sh
+```
+
+Il faut podman ou docker. La fabrication se fait dans un conteneur `ubuntu:22.04`, le
+système le plus ancien pris en charge, à partir d'une copie propre des sources, et produit
+`dist/Almatter-<version>-x86_64.AppImage`. `packaging/linux/build-appimage.sh` est la
+fabrication elle-même, pour une machine qui a déjà Rust, le SDK .NET 11 et `clang`.
+
 <a id="autres-plateformes"></a>
 
 ## Autres plateformes
 
-Almatter ne vise que Windows pour l'instant, mais il a été conçu pour être portable : le
-cœur Rust et les vues Avalonia fonctionnent tels quels sous macOS et Linux. Ce qui reste
-propre à Windows (notifications, pastille de la barre des tâches, couleur de la barre de
-titre, stockage sécurisé de la session, installeur) est recensé dans
-[docs/PLATFORM_PORTABILITY.md](docs/PLATFORM_PORTABILITY.md), avec une piste pour chaque
-système.
+Sous Linux, quelques points diffèrent de Windows : la fenêtre garde la barre de titre du
+système, et il n'y a ni icône dans la zone de notification ni pastille sur une icône de
+barre des tâches. Almatter a été conçu pour être portable : le cœur Rust et les vues
+Avalonia fonctionnent aussi tels quels sous macOS, mais il n'existe pas encore de paquet
+macOS. Ce qui est propre à chaque système est recensé dans
+[docs/PLATFORM_PORTABILITY.md](docs/PLATFORM_PORTABILITY.md), avec une piste pour macOS.
 
 ## Licence
 
