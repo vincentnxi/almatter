@@ -1,0 +1,70 @@
+# Builds Almatter-<version>-x86_64.AppImage on GitHub's own Linux machines,
+# with the same packaging/linux/build-in-container.sh used locally: inside an
+# ubuntu:22.04 container, the oldest system the AppImage must start on.
+# Keeps the result as a downloadable artifact of the run, with a provenance
+# attestation, like build-installer.yml does for Windows.
+#
+# Runs when a version tag (v0.29.0, ...) is pushed, or by hand from the
+# Actions tab ("Run workflow").
+
+name: Build AppImage
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # Reading the code, plus what signing the provenance attestation needs.
+    # Nothing that can push.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+
+    steps:
+      # Pinned to a commit, not a tag (a tag can be moved); no credentials
+      # left behind, nothing here pushes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A tag that disagrees with <Version> would publish a file whose name
+      # and "About" say something else than the release. The tag comes in
+      # through the environment, never pasted into the script.
+      - name: Check the tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(sed -n 's:.*<Version>\([0-9][0-9.]*\)</Version>.*:\1:p' app/Almatter.App/Almatter.App.csproj | head -n 1)"
+          if [ "v$version" != "$TAG" ]; then
+            echo "Tag $TAG does not match <Version>$version</Version> in Almatter.App.csproj" >&2
+            exit 1
+          fi
+
+      # No build cache, on purpose, as for the Windows installer: a cache is
+      # compiled code from an earlier run, and a poisoned one would be built
+      # into the release.
+      - name: Build the AppImage
+        run: packaging/linux/build-in-container.sh
+
+      # Check a downloaded copy with
+      #   gh attestation verify Almatter-<version>-x86_64.AppImage --repo vincentnxi/almatter
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/Almatter-*-x86_64.AppImage
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Almatter-AppImage
+          path: dist/Almatter-*-x86_64.AppImage
+          if-no-files-found: error
+          retention-days: 30

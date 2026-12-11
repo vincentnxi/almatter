@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Almatter
+GenericName=Mattermost client
+GenericName[fr]=Client Mattermost
+Comment=A light Mattermost client
+Comment[fr]=Un client Mattermost léger
+Exec=Almatter %U
+Icon=almatter
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+StartupWMClass=Almatter

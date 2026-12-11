@@ -12,6 +12,10 @@
 /installer/output/
 /installer/sandbox-results/
 
+# Linux AppImage: work folder and result, rebuilt by packaging/linux/build-appimage.sh
+/packaging/linux/build/
+/dist/
+
 # Design canvas: generated payload, rebuilt from the .dc.html sources + canvas.json
 design/mockups/winmatt-mockups.html
 design/theme-refresh/almatter-themes.html

@@ -1,0 +1,2 @@
+# Shell scripts run on Linux: a Windows checkout must not give them CRLF line ends.
+*.sh text eol=lf
