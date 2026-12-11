@@ -313,6 +313,9 @@ public sealed partial class Strings
     public required string LoadingOlderMessages { get; init; }
     public required Func<int, string> TaskbarNotifications { get; init; }
 
+    /// <summary>What a desktop that draws buttons on notifications (Linux) puts on the one that opens the message.</summary>
+    public required string NotificationOpenAction { get; init; }
+
     // ── Errors ───────────────────────────────────────────────────────
     public required Func<string, string> UnexpectedError { get; init; }
     public required string UnknownTeam { get; init; }

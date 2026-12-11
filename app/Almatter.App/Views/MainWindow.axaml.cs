@@ -52,7 +52,6 @@ public partial class MainWindow : Window
     /// <summary>The logo file in the chosen tint (see AppIcon), which the notification-area icon is made from; null when there is none.</summary>
     private string? _shortcutIconPath;
     private SettingsWindow? _settingsWindow;
-    private (string ChannelId, string PostId)? _pendingNotificationTarget;
 
     /// <summary>
     /// Opens the channel header's bubble a moment after the pointer settles
@@ -1362,22 +1361,19 @@ public partial class MainWindow : Window
         {
             return;
         }
-        _pendingNotificationTarget = (notification.ChannelId, notification.PostId);
         _notifier.Show(notification);
     }
 
-    /// <summary>Clicking the notification brings the window to front and jumps straight to the mentioned message.</summary>
-    private void OnNotificationClicked(object? sender, EventArgs e)
+    /// <summary>Clicking a notification brings the window to front and jumps straight to its message.</summary>
+    private void OnNotificationClicked(object? sender, DesktopNotification clicked)
     {
-        if (_pendingNotificationTarget is not { } target || DataContext is not MainViewModel vm)
+        if (DataContext is not MainViewModel vm)
         {
             return;
         }
-        _pendingNotificationTarget = null;
-
         WindowState = WindowState.Normal;
         Activate();
-        _ = vm.JumpToMessageAsync(target.ChannelId, target.PostId);
+        _ = vm.JumpToMessageAsync(clicked.ChannelId, clicked.PostId);
     }
 
     /// <summary>Opens the native file picker (multi-select) for a composer's paperclip button — the ViewModel's own PickFilesAsync callback.</summary>

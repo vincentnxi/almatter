@@ -264,6 +264,7 @@ public sealed partial class Strings
         ChannelStartConversation = "This is the start of the conversation. There are no older messages.",
         LoadingOlderMessages = "Loading earlier messages…",
         TaskbarNotifications = count => count == 1 ? "1 notification" : $"{count} notifications",
+        NotificationOpenAction = "Open",
 
         // ── Errors ───────────────────────────────────────────────────
         UnexpectedError = error => $"Unexpected error: {error}",

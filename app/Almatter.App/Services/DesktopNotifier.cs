@@ -9,15 +9,19 @@ namespace Almatter.App.Services;
 ///
 /// There is no cross-platform API for this — Avalonia has none, and each OS
 /// does it differently — so the window talks to this interface and each
-/// platform gets its own implementation. Windows is the only one written so
-/// far; elsewhere <see cref="Create"/> returns a notifier that does nothing,
-/// and the app runs the same, just without desktop notifications. See
+/// platform gets its own implementation: Windows and Linux so far. Elsewhere
+/// <see cref="Create"/> returns a notifier that does nothing, and the app runs
+/// the same, just without desktop notifications. See
 /// docs/PLATFORM_PORTABILITY.md.
 /// </summary>
 internal interface IDesktopNotifier : IDisposable
 {
-    /// <summary>The most recent notification was clicked. Raised on the UI thread.</summary>
-    event EventHandler? Clicked;
+    /// <summary>
+    /// A notification was clicked; the argument is the one that was. On
+    /// Windows only the most recent can be; on Linux any still in the
+    /// desktop's list. Raised on the UI thread, once per notification.
+    /// </summary>
+    event EventHandler<Models.DesktopNotification>? Clicked;
 
     /// <summary>
     /// A personal notification — aimed at this user, not just a message in
@@ -52,12 +56,17 @@ internal static class DesktopNotifier
                 Diagnostics.CrashLogger.Write("notifications: tray icon unavailable", ex);
             }
         }
+        else if (OperatingSystem.IsLinux())
+        {
+            // Connects on the first notification, so nothing here can fail.
+            return new LinuxDesktopNotifier();
+        }
         return new NoDesktopNotifier();
     }
 
     private sealed class NoDesktopNotifier : IDesktopNotifier
     {
-        public event EventHandler? Clicked { add { } remove { } }
+        public event EventHandler<Models.DesktopNotification>? Clicked { add { } remove { } }
         public void Show(Models.DesktopNotification notification) { }
         public void SetIcon(string? iconPath) { }
         public void Dispose() { }
@@ -122,9 +131,12 @@ internal sealed class WindowsTrayNotifier : IDesktopNotifier
     /// <summary>The picture on the notification currently showing, kept alive until the next one replaces it.</summary>
     private IntPtr _balloonIcon;
 
+    /// <summary>The notification the balloon shows, until it is clicked: a balloon can only be clicked once.</summary>
+    private Models.DesktopNotification? _showing;
+
     private bool _disposed;
 
-    public event EventHandler? Clicked;
+    public event EventHandler<Models.DesktopNotification>? Clicked;
 
     public WindowsTrayNotifier(Window window, string? iconPath)
     {
@@ -218,6 +230,7 @@ internal sealed class WindowsTrayNotifier : IDesktopNotifier
         // moved on to this one.
         var previousAvatar = _balloonIcon;
         _balloonIcon = CreatePictureIcon(notification);
+        _showing = notification;
 
         var data = NewData();
         data.uFlags = NIF_INFO;
@@ -282,9 +295,10 @@ internal sealed class WindowsTrayNotifier : IDesktopNotifier
         if (msg == CallbackMessage)
         {
             // The low word carries the event whichever notify-icon version is in force.
-            if ((lParam.ToInt64() & 0xFFFF) == NIN_BALLOONUSERCLICK)
+            if ((lParam.ToInt64() & 0xFFFF) == NIN_BALLOONUSERCLICK && _showing is { } clicked)
             {
-                Clicked?.Invoke(this, EventArgs.Empty);
+                _showing = null;
+                Clicked?.Invoke(this, clicked);
             }
             handled = true;
         }

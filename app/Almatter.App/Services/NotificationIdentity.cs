@@ -27,7 +27,10 @@ namespace Almatter.App.Services;
 /// running window would show as two buttons. A pin made before this version
 /// has no ID and needs pinning again once.
 ///
-/// Windows only; nothing happens elsewhere (docs/PLATFORM_PORTABILITY.md).
+/// On Linux there is no registration: the name and the logo travel with each
+/// notification (LinuxDesktopNotifier), so <see cref="Sync"/> only writes the
+/// PNG and <see cref="IconPath"/> points at it. Nothing happens on other
+/// systems (docs/PLATFORM_PORTABILITY.md).
 /// </summary>
 internal static class NotificationIdentity
 {
@@ -35,16 +38,19 @@ internal static class NotificationIdentity
     // A Debug build has a logo of its own (yellow corner) and must not
     // overwrite the installed copy's registration.
     public const string AppUserModelId = "Almatter.Desktop.Debug";
-    private const string DisplayName = "Almatter (Debug)";
+    public const string DisplayName = "Almatter (Debug)";
     private const string IconFileName = "notification-icon-debug.png";
 #else
     /// <summary>Must match AppUserModelID in installer/Almatter.iss.</summary>
     public const string AppUserModelId = "Almatter.Desktop";
-    private const string DisplayName = "Almatter";
+    public const string DisplayName = "Almatter";
     private const string IconFileName = "notification-icon.png";
 #endif
 
-    private const string RegistryKeyPath = @"Software\Classes\AppUserModelId\" + AppUserModelId;
+    /// <summary>The logo PNG in the current tint once <see cref="Sync"/> has written it; null before, or if it couldn't be.</summary>
+    public static string? IconPath { get; private set; }
+
+    private const string RegistryKeyPath =@"Software\Classes\AppUserModelId\" + AppUserModelId;
 
     /// <summary>
     /// Takes the ID for this process. Called in Program.Main before any window
@@ -78,7 +84,7 @@ internal static class NotificationIdentity
     /// </summary>
     public static void Sync(AppIconTint tint)
     {
-        if (!OperatingSystem.IsWindows())
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux())
         {
             return;
         }
@@ -108,7 +114,12 @@ internal static class NotificationIdentity
                 File.WriteAllBytes(temporary, png);
                 File.Move(temporary, path, overwrite: true);
             }
+            IconPath = path;
 
+            if (!OperatingSystem.IsWindows())
+            {
+                return;
+            }
             using var key = Registry.CurrentUser.CreateSubKey(RegistryKeyPath);
             SetIfDifferent(key, "DisplayName", DisplayName);
             SetIfDifferent(key, "IconUri", path);
