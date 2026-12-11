@@ -2636,4 +2636,28 @@ mod tests {
 
         assert!(matches!(err, ApiError::Server { status: 401, .. }), "got {err:?}");
     }
+
+    /// Whichever TLS stack this system builds with (native-tls on Windows,
+    /// rustls on Linux), a certificate the system doesn't trust stops the
+    /// connection, for the API, external fetches and the WebSocket alike.
+    /// badssl.com keeps hosts with each kind of broken certificate.
+    #[tokio::test]
+    #[ignore = "reaches badssl.com"]
+    async fn untrusted_certificates_are_refused() {
+        for host in ["expired.badssl.com", "self-signed.badssl.com", "wrong.host.badssl.com", "untrusted-root.badssl.com"] {
+            let url = format!("https://{host}/");
+            assert!(MattermostClient::new(&url).ping().await.is_err(), "API client accepted {host}");
+            assert!(fetch_external_document(&url, "text/html", 64 * 1024).await.is_err(), "external client accepted {host}");
+            // No WebSocket is served there, so even past TLS this fails —
+            // but with the server's HTTP answer. Refused at TLS, there is no
+            // answer at all (native-tls reports Error::Tls, rustls an
+            // InvalidData I/O error naming the certificate).
+            let ws = tokio_tungstenite::connect_async(format!("wss://{host}/")).await;
+            assert!(ws.is_err() && !matches!(ws, Err(tokio_tungstenite::tungstenite::Error::Http(_))), "WebSocket got past TLS with {host}: {ws:?}");
+        }
+        // The control: a sound certificate gets past TLS, to the HTTP answer.
+        let ws = tokio_tungstenite::connect_async("wss://badssl.com/").await;
+        assert!(matches!(ws, Err(tokio_tungstenite::tungstenite::Error::Http(_))), "{ws:?}");
+        assert!(fetch_external_document("https://badssl.com/", "text/html", 256 * 1024).await.is_ok());
+    }
 }
