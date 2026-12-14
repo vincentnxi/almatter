@@ -22,7 +22,7 @@ desktop app is an Electron wrapper that routinely uses 500–600 MB of memory; A
 aims to do the everyday work — reading, writing, threads, search, notifications — in a
 fraction of that, and to stay usable on older machines.
 
-> **Status: early pre-release (0.29.1).** It is used daily, but expect rough edges.
+> **Status: early pre-release (0.29.2).** It is used daily, but expect rough edges.
 > Runs on **Windows** and, since 0.29.0, on **Linux** (AppImage).
 > The interface is available **in English and French**, switchable in the settings.
 
@@ -46,6 +46,9 @@ fraction of that, and to stay usable on older machines.
   theme; a setting puts them all back in the text color.
 - **Search** messages, find a conversation by name from the sidebar (Ctrl+K), browse and
   join channels, start direct messages.
+- **Favorites** — drag a channel or conversation into Favorites, at the place you choose,
+  or use its right-click menu. The favorites themselves are shared with your other
+  Mattermost apps; their order is kept on each device.
 - **Offline outbox** — messages written while disconnected are queued and sent when the
   connection comes back.
 - **Windows integration** — notifications from the notification area (a message, or a
@@ -300,7 +303,7 @@ de mémoire. Almatter vise à assurer l'usage quotidien — lire, écrire, suivr
 chercher, recevoir les notifications — pour une fraction de cette consommation, et à
 rester utilisable sur des machines anciennes.
 
-> **État : préversion (0.29.1).** Utilisé au quotidien, mais tout n'est pas encore poli.
+> **État : préversion (0.29.2).** Utilisé au quotidien, mais tout n'est pas encore poli.
 > Fonctionne sous **Windows** et, depuis la 0.29.0, sous **Linux** (AppImage).
 > L'interface est disponible **en français et en anglais**, au choix dans les réglages.
 
@@ -328,6 +331,9 @@ rester utilisable sur des machines anciennes.
   lisible dans tous les thèmes ; un réglage les remet tous dans la couleur du texte.
 - **Recherche** dans les messages, conversation retrouvée par son nom depuis la barre
   latérale (Ctrl+K), parcours et ajout de canaux, messages directs.
+- **Favoris** — glisser un canal ou une conversation dans les Favoris, à la place
+  choisie, ou passer par son menu du clic droit. Les favoris sont partagés avec vos
+  autres applications Mattermost ; leur ordre est propre à chaque appareil.
 - **File d'envoi hors ligne** — les messages écrits sans connexion sont mis en attente
   et envoyés au retour de celle-ci.
 - **Intégration à Windows** — notifications depuis la zone de notification (un message,
