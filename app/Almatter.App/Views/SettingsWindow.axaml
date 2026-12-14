@@ -666,7 +666,7 @@
                                     </Grid>
                                 </Border>
                             </Button>
-                            <Button Classes="row-button sound-play" Width="48" Command="{Binding PlayNotificationSoundCommand}"
+                            <Button Classes="row-button sound-play" Width="40" VerticalContentAlignment="Stretch" Command="{Binding PlayNotificationSoundCommand}"
                                     ToolTip.Tip="{Binding T.SoundPlay, Source={x:Static loc:Loc.Instance}}"
                                     AutomationProperties.Name="{Binding T.SoundPlay, Source={x:Static loc:Loc.Instance}}">
                                 <Border>
