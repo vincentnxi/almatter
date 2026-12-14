@@ -101,6 +101,12 @@
                     CommandParameter="{Binding Id}">
                 <Button.ContextFlyout>
                     <MenuFlyout>
+                        <MenuItem Header="{Binding T.ChannelAddFavorite, Source={x:Static loc:Loc.Instance}}" IsVisible="{Binding !IsFavorite}"
+                                  Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).ToggleFavoriteCommand}"
+                                  CommandParameter="{Binding}" />
+                        <MenuItem Header="{Binding T.ChannelRemoveFavorite, Source={x:Static loc:Loc.Instance}}" IsVisible="{Binding IsFavorite}"
+                                  Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).ToggleFavoriteCommand}"
+                                  CommandParameter="{Binding}" />
                         <MenuItem Header="{Binding T.ChannelMute, Source={x:Static loc:Loc.Instance}}" IsVisible="{Binding !IsMuted}"
                                   Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).ToggleMuteCommand}"
                                   CommandParameter="{Binding}" />
@@ -152,6 +158,12 @@
                     CommandParameter="{Binding Id}">
                 <Button.ContextFlyout>
                     <MenuFlyout>
+                        <MenuItem Header="{Binding T.ChannelAddFavorite, Source={x:Static loc:Loc.Instance}}" IsVisible="{Binding !IsFavorite}"
+                                  Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).ToggleFavoriteCommand}"
+                                  CommandParameter="{Binding}" />
+                        <MenuItem Header="{Binding T.ChannelRemoveFavorite, Source={x:Static loc:Loc.Instance}}" IsVisible="{Binding IsFavorite}"
+                                  Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).ToggleFavoriteCommand}"
+                                  CommandParameter="{Binding}" />
                         <MenuItem Header="{Binding T.ChannelMute, Source={x:Static loc:Loc.Instance}}" IsVisible="{Binding !IsMuted}"
                                   Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).ToggleMuteCommand}"
                                   CommandParameter="{Binding}" />
@@ -703,7 +715,8 @@
                 <ScrollViewer Grid.Row="2" x:Name="SidebarScroller">
                     <StackPanel Margin="8,0,8,12" Spacing="1">
 
-                        <StackPanel x:Name="FavoritesDropZone" DragDrop.AllowDrop="True" Spacing="1">
+                        <!-- Transparent background: the whole zone takes a drop, gaps and the empty-state hint included, not just the rows. -->
+                        <StackPanel x:Name="FavoritesDropZone" DragDrop.AllowDrop="True" Background="Transparent" Spacing="1">
                             <Button Classes="row-button" Command="{Binding ToggleFavoritesSectionCommand}" Margin="0,10,0,4">
                                 <StackPanel Orientation="Horizontal" Spacing="4" Margin="8,0">
                                     <Path IsVisible="{Binding ShowFavoritesList}" Data="M6 9l6 6 6-6"
@@ -716,7 +729,7 @@
                                 </StackPanel>
                             </Button>
 
-                            <ItemsControl ItemsSource="{Binding FavoriteChannels}" Classes="section-list" IsVisible="{Binding ShowFavoritesList}" ItemTemplate="{StaticResource ChannelRowTemplate}">
+                            <ItemsControl x:Name="FavoriteChannelsList" ItemsSource="{Binding FavoriteChannels}" Classes="section-list" IsVisible="{Binding ShowFavoritesList}" ItemTemplate="{StaticResource ChannelRowTemplate}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <StackPanel />
@@ -724,7 +737,7 @@
                                 </ItemsControl.ItemsPanel>
                             </ItemsControl>
 
-                            <ItemsControl ItemsSource="{Binding FavoriteDirectMessages}" Classes="section-list" IsVisible="{Binding ShowFavoritesList}" ItemTemplate="{StaticResource DirectMessageRowTemplate}">
+                            <ItemsControl x:Name="FavoriteDirectMessagesList" ItemsSource="{Binding FavoriteDirectMessages}" Classes="section-list" IsVisible="{Binding ShowFavoritesList}" ItemTemplate="{StaticResource DirectMessageRowTemplate}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <StackPanel Spacing="3" />
@@ -738,7 +751,7 @@
                                        Margin="22,2,10,8" TextWrapping="Wrap" />
                         </StackPanel>
 
-                        <StackPanel x:Name="RegularDropZone" DragDrop.AllowDrop="True" Spacing="1">
+                        <StackPanel x:Name="RegularDropZone" DragDrop.AllowDrop="True" Background="Transparent" Spacing="1">
                             <Grid ColumnDefinitions="*,Auto" Margin="0,10,0,4">
                                 <Button Grid.Column="0" Classes="row-button" Command="{Binding ToggleChannelsSectionCommand}">
                                     <StackPanel Orientation="Horizontal" Spacing="4" Margin="8,0">

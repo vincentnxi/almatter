@@ -2965,7 +2965,7 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Called from MainWindow's code-behind after a long-press-drag within
+    /// Called from MainWindow's code-behind after a row is dropped at a chosen place in
     /// Favoris — moves the dragged item to sit right before/after the drop
     /// target, in whichever of FavoriteChannels/FavoriteDirectMessages both
     /// ids actually belong to (dragging a channel onto a DM row, or vice
@@ -6406,6 +6406,10 @@ public partial class MainViewModel : ViewModelBase
         TotalPriorityUnreadCount = unmuted.Sum(i => i.MentionCount);
         UnreadBadgeStateChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>The sidebar's right-click "Ajouter aux favoris" / "Retirer des favoris" — the same change a drag onto or out of Favoris makes.</summary>
+    [RelayCommand]
+    private Task ToggleFavoriteAsync(IChannelListItem item) => SetFavoriteAsync(item.Id, !item.IsFavorite);
 
     [RelayCommand]
     private async Task ToggleMuteAsync(IChannelListItem item)

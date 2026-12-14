@@ -31,21 +31,13 @@ public partial class MainWindow : Window
     private PointerPressedEventArgs? _dragStartArgs;
     private Point? _dragStartPoint;
     private IChannelListItem? _dragCandidateItem;
-    private DispatcherTimer? _longPressTimer;
 
-    /// <summary>
-    /// A reorder-within-Favoris drag, started by a long-press rather than
-    /// DoDragDropAsync — that's OS-level drag-drop, which doesn't give an
-    /// easy way to paint a custom "drop here" line between rows, and (going
-    /// through a DispatcherTimer rather than a live pointer event to start
-    /// it) turned out unreliable to kick off at all. This is just plain
-    /// pointer tracking instead, fully under our own control.
-    /// </summary>
-    private bool _isReorderDragging;
-    private IChannelListItem? _reorderItem;
-    private IChannelListItem? _reorderTargetItem;
-    private bool _reorderPlaceAfter;
-    private bool _reorderMoveToRegular;
+    /// <summary>The row being dragged, for as long as the drag lasts — its kind decides which Favoris list it can be placed in.</summary>
+    private IChannelListItem? _draggedItem;
+
+    /// <summary>Where a drop on Favoris would put the dragged row: just before or after this favorite (the line drawn on it says which). Null: at the end of its list.</summary>
+    private IChannelListItem? _dropTargetItem;
+    private bool _dropPlaceAfter;
 
     private IDesktopNotifier? _notifier;
 
@@ -417,9 +409,11 @@ public partial class MainWindow : Window
         SidebarScroller.AddHandler(PointerReleasedEvent, OnRowPointerReleased, RoutingStrategies.Tunnel);
         SidebarScroller.AddHandler(PointerCaptureLostEvent, OnRowPointerCaptureLost, RoutingStrategies.Tunnel);
 
-        DragDrop.AddDragOverHandler(FavoritesDropZone, OnZoneDragOver);
+        DragDrop.AddDragEnterHandler(FavoritesDropZone, OnFavoritesDragOver);
+        DragDrop.AddDragOverHandler(FavoritesDropZone, OnFavoritesDragOver);
+        DragDrop.AddDragLeaveHandler(FavoritesDropZone, (_, _) => ClearDropIndicator());
         DragDrop.AddDropHandler(FavoritesDropZone, OnFavoritesDrop);
-        DragDrop.AddDragOverHandler(RegularDropZone, OnZoneDragOver);
+        DragDrop.AddDragOverHandler(RegularDropZone, OnRegularZoneDragOver);
         DragDrop.AddDropHandler(RegularDropZone, OnRegularZoneDrop);
 
         // Tunnel phase: TextBox's own class handler inserts the newline
@@ -485,50 +479,6 @@ public partial class MainWindow : Window
 
         _dragStartArgs = e;
         _dragStartPoint = e.GetPosition(SidebarScroller);
-
-        // A favorite row needs the long-press below before it starts
-        // moving at all — see the comment in OnRowPointerMoved for why.
-        if (_dragCandidateItem.IsFavorite)
-        {
-            StartLongPressTimer();
-        }
-    }
-
-    private void StartLongPressTimer()
-    {
-        StopLongPressTimer();
-        _longPressTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
-        _longPressTimer.Tick += OnLongPressElapsed;
-        _longPressTimer.Start();
-    }
-
-    private void StopLongPressTimer()
-    {
-        if (_longPressTimer is null)
-        {
-            return;
-        }
-        _longPressTimer.Stop();
-        _longPressTimer.Tick -= OnLongPressElapsed;
-        _longPressTimer = null;
-    }
-
-    /// <summary>Fires after holding a favorite row still for a moment — enters reorder-within-Favoris mode, distinct from the plain short-drag used to move a row in/out of Favoris.</summary>
-    private void OnLongPressElapsed(object? sender, EventArgs e)
-    {
-        StopLongPressTimer();
-
-        if (_dragCandidateItem is not { } item)
-        {
-            return;
-        }
-        _dragCandidateItem = null;
-        _dragStartPoint = null;
-        _dragStartArgs = null;
-
-        _isReorderDragging = true;
-        _reorderItem = item;
-        _reorderTargetItem = null;
     }
 
     /// <summary>
@@ -704,32 +654,17 @@ public partial class MainWindow : Window
     /// <summary>
     /// A short move while the button is down promotes the gesture from "an
     /// ordinary click on this row" into a drag — DoDragDropAsync takes over
-    /// pointer capture from there, so the row's own click never fires.
+    /// pointer capture from there, so the row's own click never fires. The
+    /// same drag serves every move: into Favoris at a chosen place, within
+    /// Favoris, and back out to the regular lists.
     /// </summary>
     private async void OnRowPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (_isReorderDragging)
-        {
-            HandleReorderPointerMoved(e);
-            return;
-        }
-
         if (_dragCandidateItem is null || _dragStartPoint is null || _dragStartArgs is null)
         {
             return;
         }
         if (!e.GetCurrentPoint(SidebarScroller).Properties.IsLeftButtonPressed)
-        {
-            return;
-        }
-
-        // A real press-then-drag motion moves the mouse almost immediately —
-        // well before the 450ms long-press timer below ever gets a chance
-        // to fire — so without this, the short drag would win the race
-        // every single time and the long-press would never be reachable.
-        // A favorite row's drag (either kind — see FinishReorderDrag) only
-        // ever starts once OnLongPressElapsed has actually fired.
-        if (_dragCandidateItem.IsFavorite)
         {
             return;
         }
@@ -740,8 +675,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        StopLongPressTimer();
-
         var item = _dragCandidateItem;
         var startArgs = _dragStartArgs;
         _dragCandidateItem = null;
@@ -750,79 +683,90 @@ public partial class MainWindow : Window
 
         var transfer = new DataTransfer();
         transfer.Add(DataTransferItem.Create(ChannelDragFormat, item.Id));
-        await DragDrop.DoDragDropAsync(startArgs, transfer, DragDropEffects.Move);
+        _draggedItem = item;
+        try
+        {
+            await DragDrop.DoDragDropAsync(startArgs, transfer, DragDropEffects.Move);
+        }
+        finally
+        {
+            // Dropped anywhere, or cancelled with Escape: no line stays behind.
+            _draggedItem = null;
+            ClearDropIndicator();
+        }
     }
 
     /// <summary>
-    /// Tracks what's under the pointer during a favorite's long-press drag:
-    /// hovering another favorite (of the same kind) lights up an insertion
-    /// line above/below it; hovering the regular Canaux/Messages privés
-    /// zone instead means "drop here to un-favorite", same destination the
-    /// plain short-drag already sends a non-favorite row to.
-    ///
-    /// Deliberately hit-tests the pointer's current position (InputHitTest)
-    /// rather than using e.Source: the row that was originally pressed
-    /// implicitly captured the pointer, and a captured PointerMoved's
-    /// Source stays pinned to that same original element for its whole
-    /// subtree, no matter where the cursor actually is on screen — so
-    /// e.Source here would always report the drag's own starting row.
+    /// Works out, from the pointer's height, where in its own Favoris list
+    /// (channels, or direct messages) the dragged row would land, and draws
+    /// the insertion line there. Height alone rather than the row under the
+    /// pointer: the header, the gaps and the rows of the other list all
+    /// still give a sensible place, so the line never vanishes mid-drag.
     /// </summary>
-    private void HandleReorderPointerMoved(PointerEventArgs e)
+    private void UpdateFavoritesDropTarget(DragEventArgs e)
     {
-        if (_reorderItem is null || DataContext is not MainViewModel vm)
+        if (_draggedItem is not { } dragged || DataContext is not MainViewModel vm)
         {
             return;
         }
 
-        var hit = this.InputHitTest(e.GetPosition(this)) as Control;
-        var targetRow = FindChannelListRow(hit);
-        if (targetRow?.DataContext is IChannelListItem targetItem &&
-            targetItem.Id != _reorderItem.Id &&
-            targetItem.IsFavorite &&
-            SameKind(targetItem, _reorderItem))
-        {
-            _reorderTargetItem = targetItem;
-            _reorderPlaceAfter = e.GetPosition(targetRow).Y > targetRow.Bounds.Height / 2;
-            _reorderMoveToRegular = false;
-        }
-        else
-        {
-            _reorderTargetItem = null;
-            _reorderMoveToRegular = IsDescendantOf(hit, RegularDropZone);
-        }
+        var list = dragged is ChannelItem ? FavoriteChannelsList : FavoriteDirectMessagesList;
+        var pointerY = e.GetPosition(list).Y;
 
-        UpdateDropIndicators(vm);
-    }
-
-    private static bool SameKind(IChannelListItem a, IChannelListItem b) => (a is ChannelItem) == (b is ChannelItem);
-
-    private static bool IsDescendantOf(Control? control, Control ancestor)
-    {
-        while (control is not null)
+        IChannelListItem? target = null;
+        var placeAfter = false;
+        IChannelListItem? lastAbove = null;
+        if (list.IsVisible)
         {
-            if (ReferenceEquals(control, ancestor))
+            foreach (var row in list.Items.OfType<IChannelListItem>())
             {
-                return true;
+                // The dragged row itself is skipped: placing it next to itself is no move.
+                if (row.Id == dragged.Id || row.IsFilteredOut ||
+                    list.ContainerFromItem(row) is not { IsVisible: true } container ||
+                    container.TranslatePoint(default, list) is not { } top)
+                {
+                    continue;
+                }
+                if (pointerY < top.Y + container.Bounds.Height / 2)
+                {
+                    target = row;
+                    break;
+                }
+                lastAbove = row;
             }
-            control = control.Parent as Control;
         }
-        return false;
-    }
+        if (target is null && lastAbove is not null)
+        {
+            target = lastAbove;
+            placeAfter = true;
+        }
 
-    private void UpdateDropIndicators(MainViewModel vm)
-    {
+        _dropTargetItem = target;
+        _dropPlaceAfter = placeAfter;
         foreach (var row in vm.FavoriteChannels.Cast<IChannelListItem>().Concat(vm.FavoriteDirectMessages))
         {
-            var isTarget = ReferenceEquals(row, _reorderTargetItem);
-            row.ShowDropIndicatorAbove = isTarget && !_reorderPlaceAfter;
-            row.ShowDropIndicatorBelow = isTarget && _reorderPlaceAfter;
+            var isTarget = ReferenceEquals(row, target);
+            row.ShowDropIndicatorAbove = isTarget && !placeAfter;
+            row.ShowDropIndicatorBelow = isTarget && placeAfter;
+        }
+    }
+
+    private void ClearDropIndicator()
+    {
+        _dropTargetItem = null;
+        if (DataContext is not MainViewModel vm)
+        {
+            return;
+        }
+        foreach (var row in vm.FavoriteChannels.Cast<IChannelListItem>().Concat(vm.FavoriteDirectMessages))
+        {
+            row.ShowDropIndicatorAbove = false;
+            row.ShowDropIndicatorBelow = false;
         }
     }
 
     private void OnRowPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        FinishReorderDrag();
-        StopLongPressTimer();
         _dragCandidateItem = null;
         _dragStartPoint = null;
         _dragStartArgs = null;
@@ -830,41 +774,9 @@ public partial class MainWindow : Window
 
     private void OnRowPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
-        FinishReorderDrag();
-        StopLongPressTimer();
         _dragCandidateItem = null;
         _dragStartPoint = null;
         _dragStartArgs = null;
-    }
-
-    private void FinishReorderDrag()
-    {
-        if (!_isReorderDragging)
-        {
-            return;
-        }
-
-        if (DataContext is MainViewModel vm)
-        {
-            if (_reorderItem is not null && _reorderTargetItem is not null)
-            {
-                vm.ReorderFavorite(_reorderItem.Id, _reorderTargetItem.Id, _reorderPlaceAfter);
-            }
-            else if (_reorderItem is not null && _reorderMoveToRegular)
-            {
-                _ = vm.SetFavoriteAsync(_reorderItem.Id, isFavorite: false);
-            }
-            foreach (var row in vm.FavoriteChannels.Cast<IChannelListItem>().Concat(vm.FavoriteDirectMessages))
-            {
-                row.ShowDropIndicatorAbove = false;
-                row.ShowDropIndicatorBelow = false;
-            }
-        }
-
-        _isReorderDragging = false;
-        _reorderItem = null;
-        _reorderTargetItem = null;
-        _reorderMoveToRegular = false;
     }
 
     /// <summary>Enter sends the message; Shift+Enter inserts a newline like every other chat client.</summary>
@@ -1561,16 +1473,61 @@ public partial class MainWindow : Window
         textBox.Focus();
     }
 
+    /// <summary>
+    /// Marks a channel drag as handled: the event would otherwise bubble on
+    /// to the window's file-drop handler, which refuses anything that isn't
+    /// a file and would overwrite the Move with None — the cursor then shows
+    /// "forbidden" and the drop never arrives. Anything else (files) is left
+    /// alone for the window to deal with.
+    /// </summary>
     private static void OnZoneDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = e.DataTransfer.Contains(ChannelDragFormat) ? DragDropEffects.Move : DragDropEffects.None;
+        if (e.DataTransfer.Contains(ChannelDragFormat))
+        {
+            e.DragEffects = DragDropEffects.Move;
+            e.Handled = true;
+        }
     }
 
+    private void OnFavoritesDragOver(object? sender, DragEventArgs e)
+    {
+        OnZoneDragOver(sender, e);
+        if (e.Handled)
+        {
+            UpdateFavoritesDropTarget(e);
+        }
+    }
+
+    private void OnRegularZoneDragOver(object? sender, DragEventArgs e)
+    {
+        OnZoneDragOver(sender, e);
+        ClearDropIndicator();
+    }
+
+    /// <summary>
+    /// Puts the dropped row at the place the line showed: a row not yet in
+    /// Favoris is favorited first (on the server), then moved there; one
+    /// already in it is only moved. Without a line (empty list) it simply
+    /// goes at the end.
+    /// </summary>
     private async void OnFavoritesDrop(object? sender, DragEventArgs e)
     {
-        if (e.DataTransfer.TryGetValue(ChannelDragFormat) is string channelId && DataContext is MainViewModel vm)
+        if (e.DataTransfer.TryGetValue(ChannelDragFormat) is not string channelId || DataContext is not MainViewModel vm)
         {
-            await vm.SetFavoriteAsync(channelId, isFavorite: true);
+            return;
+        }
+        e.Handled = true;
+
+        var target = _dropTargetItem;
+        var placeAfter = _dropPlaceAfter;
+        ClearDropIndicator();
+
+        // SetFavoriteAsync does nothing for a row that is already a favorite,
+        // and on a failure the row isn't in Favoris, so the move is a no-op.
+        await vm.SetFavoriteAsync(channelId, isFavorite: true);
+        if (target is not null)
+        {
+            vm.ReorderFavorite(channelId, target.Id, placeAfter);
         }
     }
 
@@ -1578,6 +1535,7 @@ public partial class MainWindow : Window
     {
         if (e.DataTransfer.TryGetValue(ChannelDragFormat) is string channelId && DataContext is MainViewModel vm)
         {
+            e.Handled = true;
             await vm.SetFavoriteAsync(channelId, isFavorite: false);
         }
     }

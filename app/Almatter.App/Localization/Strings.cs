@@ -38,6 +38,8 @@ public sealed partial class Strings
     public required string DirectMessagesHeader { get; init; }
     public required string NewConversation { get; init; }
     public required string ChangeStatus { get; init; }
+    public required string ChannelAddFavorite { get; init; }
+    public required string ChannelRemoveFavorite { get; init; }
     public required string ChannelMute { get; init; }
     public required string ChannelUnmute { get; init; }
     public required string ChannelRename { get; init; }
