@@ -233,6 +233,7 @@ public sealed partial class Strings
     public required Func<string, string> ThemeHintActive { get; init; }
     public required string ThemeHintSalon { get; init; }
     public required string ThemeHintGraphite { get; init; }
+    public required string ThemeHintSapin { get; init; }
     public required string ThemeHintAutumn { get; init; }
     public required string AutumnAccentRust { get; init; }
     public required string AutumnAccentGold { get; init; }

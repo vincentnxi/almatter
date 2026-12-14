@@ -61,7 +61,7 @@ fraction of that, and to stay usable on older machines.
   keyring, colour emoji.
 - **Appearance** — light and dark themes (or follow Windows), six accent colours, a
   reduced-contrast mode, nine named colour themes (Aube and Crépuscule on a gradient, Salon in
-  slate greys, light or dark, Nord, Escale in navy and tangerine, Cardamome, Automne in warm fog greys with a rust, gold or moss accent, Papier in warm paper and stone greys, Graphite, light with a dark sidebar or dark), message text size set to the half point, a choice
+  slate greys, light or dark, Nord, Escale in navy and tangerine, Cardamome, Automne in warm fog greys with a rust, gold or moss accent, Papier in warm paper and stone greys, Graphite, light with a dark sidebar or dark, Sapin in pine greens and copper, light with a pine sidebar or dark), message text size set to the half point, a choice
   between the official client's Open Sans, Lato and the system UI font, and between the
   system's emoji and Twemoji, and six tints for the app icon, also shown on notifications. A "new" line marks where the unread messages start, and
   messages that mention you stand out. The settings open in a window of their own, where
@@ -346,7 +346,7 @@ rester utilisable sur des machines anciennes.
   trousseau du bureau, les émojis en couleur.
 - **Apparence** — thèmes clair et sombre (ou celui de Windows), six couleurs
   d'accentuation, mode contraste réduit, neuf thèmes de couleurs (Aube et Crépuscule en
-  dégradé, Salon en gris ardoise, clair ou sombre, Nord, Escale en bleu marine et mandarine, Cardamome, Automne en gris chauds de brume avec un accent rouille, or ou mousse, Papier en gris chauds de papier et de pierre, Graphite, clair à colonne sombre ou sombre), taille du texte des
+  dégradé, Salon en gris ardoise, clair ou sombre, Nord, Escale en bleu marine et mandarine, Cardamome, Automne en gris chauds de brume avec un accent rouille, or ou mousse, Papier en gris chauds de papier et de pierre, Graphite, clair à colonne sombre ou sombre, Sapin en vert sapin et cuivre, clair à colonne vert sapin ou sombre), taille du texte des
   messages réglable au demi-point, choix entre Open Sans (la police du client officiel),
   Lato et la police système, entre les émojis du système et Twemoji, et six teintes pour l'icône de l'application, reprises dans les notifications. Une ligne
   « nouveau » marque le début des messages non lus, et les messages qui vous mentionnent

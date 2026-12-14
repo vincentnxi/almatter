@@ -56,4 +56,12 @@ public enum AppNamedTheme
     /// palette, in <see cref="NamedThemes.All"/>.
     /// </summary>
     Automne = 18,
+
+    /// <summary>
+    /// Pine greens with a copper accent. Follows the mode and the contrast
+    /// setting like Graphite: a pine sidebar beside a pale conversation in
+    /// light mode, all pine in dark mode. Not in <see cref="NamedThemes.All"/>:
+    /// see ThemeDefinition.Sapin.
+    /// </summary>
+    Sapin = 19,
 }

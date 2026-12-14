@@ -336,6 +336,107 @@ public sealed record ThemeDefinition
     };
 
     /// <summary>
+    /// Sapin, light: a pale green-white conversation beside a dark pine
+    /// sidebar, with a copper accent. The sidebar has its own text colours
+    /// (<see cref="Sidebar"/>), as in light Graphite. The copper fill is a
+    /// middle shade, so it stands off both the sidebar (badges, 3,5:1) and
+    /// the conversation (Send button, 3,2:1), with dark pine ink on it
+    /// (4,8:1); as text on the conversation it takes a deeper copper.
+    /// Used in light mode (<see cref="SapinDark"/> in dark mode); follows
+    /// the contrast setting. Readability is checked in NamedThemeTests.
+    /// </summary>
+    public static readonly ThemeDefinition Sapin = new()
+    {
+        Name = "Sapin",
+        IsDark = false,
+        BgApp = "#F2F5F2",
+        BgPanel = "#E9EEEA",
+        BgRail = "#E8EDE9",
+        BgHover = "#E3E9E5",
+        Divider = "#D3DCD6",
+        DividerStrong = "#C3CEC7",
+        TextPrimary = "#1A2420",
+        TextSecondary = "#4A5A52",
+        TextTertiary = "#57665E",
+        CardBg = "#FBFCFB",
+        AccentHex = "#C27645",
+        OnAccentHex = "#16201C",
+        AccentDeepHex = "#9A5226",
+        DangerHex = "#B03A2E",
+        DangerSoftHex = Mix("#F2F5F2", "#B03A2E", 0.08),
+        DangerBorderHex = Mix("#F2F5F2", "#B03A2E", 0.24),
+        ScrimHex = "#B3F2F5F2",
+        PopoverShadow = Light.PopoverShadow,
+        CardShadow = Light.CardShadow,
+        PresenceOnlineHex = "#2E9E5B",
+        PresenceAwayHex = "#D9A521",
+        PresenceDndHex = "#B03A2E",
+        PresenceOfflineHex = "#8A958F",
+        RowRadius = 6,
+        Sidebar = new SidebarColors
+        {
+            Bg = "#1F3A30",
+            Rail = "#27433A",
+            Hover = "#284539",
+            Divider = "#2C4A3E",
+            TextPrimary = "#E4ECE7",
+            TextSecondary = "#B6C7BD",
+            TextTertiary = "#A1B4A9",
+            AccentSoft = "#2C4C40",
+            AccentInk = "#F0C09A",
+        },
+    };
+
+    /// <summary>
+    /// Sapin, dark: deep pine greens, the sidebar a step darker than the
+    /// conversation, the copper lighter than in light mode so it reads as
+    /// text too. Goes through <see cref="Sidebar"/> only for its warm
+    /// selected row (copper ink on a brown tint) instead of the derived one.
+    /// </summary>
+    public static readonly ThemeDefinition SapinDark = new()
+    {
+        Name = "Sapin",
+        IsDark = true,
+        BgApp = "#16201C",
+        BgPanel = "#111915",
+        BgRail = "#1E2A25",
+        BgHover = "#1B2520",
+        Divider = "#2A3631",
+        DividerStrong = "#36443D",
+        TextPrimary = "#E2E9E4",
+        TextSecondary = "#A8B5AD",
+        TextTertiary = "#8B988F",
+        CardBg = Mix("#16201C", "#E2E9E4", 0.05),
+        AccentHex = "#C98A5B",
+        OnAccentHex = "#16201C",
+        AccentDeepHex = "#D99A6C",
+        DangerHex = "#E07A6A",
+        DangerSoftHex = Mix("#16201C", "#E07A6A", 0.12),
+        DangerBorderHex = Mix("#16201C", "#E07A6A", 0.32),
+        ScrimHex = "#B316201C",
+        PopoverShadow = Dark.PopoverShadow,
+        CardShadow = Dark.CardShadow,
+        PresenceOnlineHex = "#6FBF8A",
+        PresenceAwayHex = "#D6B25E",
+        PresenceDndHex = "#E07A6A",
+        PresenceOfflineHex = "#6E7A73",
+        RowRadius = 6,
+        Sidebar = new SidebarColors
+        {
+            Bg = "#111915",
+            Rail = "#1A241F",
+            Hover = "#1B2520",
+            Divider = "#2A3631",
+            TextPrimary = "#E2E9E4",
+            TextSecondary = "#A8B5AD",
+            TextTertiary = "#8B988F",
+            AccentSoft = "#33291F",
+            AccentInk = "#E0A57A",
+            IsDark = true,
+        },
+    };
+
+    /// <summary>
     /// Resolves the user's preferences to an actual palette. System defers
     /// to whatever Windows currently reports. The accent is laid over the
     /// palette last: only its hue is the user's choice, the shade comes from
@@ -369,6 +470,13 @@ public sealed record ThemeDefinition
         {
             var graphite = dark ? GraphiteDark : Graphite;
             return reducedContrast ? graphite.Softened() : graphite;
+        }
+
+        // Sapin too, with its copper.
+        if (named == AppNamedTheme.Sapin)
+        {
+            var sapin = dark ? SapinDark : Sapin;
+            return reducedContrast ? sapin.Softened() : sapin;
         }
 
         // Salon follows the mode and the softening like Almatter's own

@@ -193,6 +193,7 @@ public sealed partial class Strings
         ThemeFollowsModeTag = "Light or dark",
         ThemeHintSalon = "Salon follows the mode you pick below, with an accent color of its own.",
         ThemeHintGraphite = "Graphite follows the mode you pick below, with its red: a dark sidebar beside a light conversation, or all dark.",
+        ThemeHintSapin = "Sapin follows the mode you pick below, with its copper: a pine sidebar beside a light conversation, or all dark pine.",
         ThemeHintAutumn = "Automne sets the mode and contrast; pick its accent color below. Choose “Almatter” to get your own settings back.",
         AutumnAccentRust = "Rust",
         AutumnAccentGold = "Gold",

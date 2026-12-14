@@ -96,6 +96,58 @@ public class NamedThemeTests
         }
     }
 
+    [Theory]
+    [InlineData(AppThemeMode.Light, false, "#C27645")]
+    [InlineData(AppThemeMode.Dark, true, "#C98A5B")]
+    public void SapinFollowsTheMode(AppThemeMode mode, bool expectDark, string copper)
+    {
+        var theme = ThemeDefinition.Resolve(mode, systemPrefersDark: !expectDark, named: AppNamedTheme.Sapin);
+        Assert.Equal(expectDark, theme.IsDark);
+        Assert.Equal(copper, theme.AccentHex);
+        // Not a fixed palette: the settings panel keeps the mode and contrast rows.
+        Assert.Null(NamedThemes.Find(AppNamedTheme.Sapin));
+    }
+
+    // Sapin in both modes, with and without reduced contrast: every text
+    // colour on every ground it is drawn on, the sidebar's included. The
+    // copper fill is no text, but badges and the Send button must still
+    // stand off the ground they sit on (3:1) and carry readable ink.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void SapinTextIsReadable(bool dark, bool reducedContrast)
+    {
+        var t = ThemeDefinition.Resolve(dark ? AppThemeMode.Dark : AppThemeMode.Light, dark, reducedContrast, named: AppNamedTheme.Sapin);
+        var s = t.Sidebar!;
+        (string Fore, string Back, string What, double Floor)[] pairs =
+        [
+            (t.TextPrimary, t.BgApp, "text", 4.5),
+            (t.TextSecondary, t.BgApp, "secondary", 4.5),
+            (t.TextTertiary, t.BgApp, "tertiary", 4.5),
+            (t.TextTertiary, t.BgRail, "tertiary in the composer", 4.5),
+            (t.TextTertiary, t.CardBg, "tertiary on a card", 4.5),
+            (t.AccentDeepHex!, t.BgApp, "copper text", 4.5),
+            (t.AccentDeepHex!, t.BgRail, "copper text in the composer", 4.5),
+            (t.AccentDeepHex!, t.CardBg, "copper text on a card", 4.5),
+            (t.DangerHex, t.BgApp, "danger", 4.5),
+            (t.OnAccentHex, t.AccentHex, "ink on the copper", 4.5),
+            (s.TextPrimary, s.Bg, "sidebar text", 4.5),
+            (s.TextSecondary, s.Bg, "sidebar secondary", 4.5),
+            (s.TextTertiary, s.Bg, "sidebar tertiary", 4.5),
+            (s.TextTertiary, s.Rail, "search placeholder", 4.5),
+            (s.TextTertiary, s.Hover, "tertiary on a hovered row", 4.5),
+            (s.AccentInk, s.AccentSoft, "selected row", 4.5),
+            (t.AccentHex, s.Bg, "badge on the sidebar", 3),
+            (t.AccentHex, t.BgApp, "Send button on the conversation", 3),
+        ];
+        foreach (var (fore, back, what, floor) in pairs)
+        {
+            Assert.True(Contrast(fore, back) >= floor, $"{what}: {Contrast(fore, back):0.00}:1");
+        }
+    }
+
     // Automne with each of its three accents: every text colour on every
     // ground it is drawn on, as ThemeDefinition and its sidebar resolve them.
     [Theory]

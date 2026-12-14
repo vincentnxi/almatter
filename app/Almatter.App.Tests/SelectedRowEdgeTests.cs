@@ -22,6 +22,8 @@ public class SelectedRowEdgeTests
     [InlineData(AppThemeMode.Light, AppNamedTheme.Papier, LightCatch)]
     [InlineData(AppThemeMode.Light, AppNamedTheme.Graphite, FaintCatch)]
     [InlineData(AppThemeMode.Dark, AppNamedTheme.Graphite, FaintCatch)]
+    [InlineData(AppThemeMode.Light, AppNamedTheme.Sapin, FaintCatch)]
+    [InlineData(AppThemeMode.Dark, AppNamedTheme.Sapin, FaintCatch)]
     [InlineData(AppThemeMode.Dark, AppNamedTheme.None, FaintCatch)]
     [InlineData(AppThemeMode.Dark, AppNamedTheme.Aube, FaintCatch)]
     [InlineData(AppThemeMode.Dark, AppNamedTheme.Automne, FaintCatch)]

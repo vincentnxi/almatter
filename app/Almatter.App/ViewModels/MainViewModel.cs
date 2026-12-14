@@ -1037,6 +1037,7 @@ public partial class MainViewModel : ViewModelBase
         AppNamedTheme.Crepuscule,
         AppNamedTheme.Salon,
         AppNamedTheme.Graphite,
+        AppNamedTheme.Sapin,
         AppNamedTheme.Nord,
         AppNamedTheme.Escale,
         AppNamedTheme.Cardamome,
@@ -1076,11 +1077,14 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Graphite is the theme: like Salon, it follows the mode and the contrast, with its one accent.</summary>
     public bool IsGraphiteThemeActive => Settings.NamedTheme == AppNamedTheme.Graphite;
 
+    /// <summary>Sapin is the theme: like Graphite, it follows the mode and the contrast, with its copper.</summary>
+    public bool IsSapinThemeActive => Settings.NamedTheme == AppNamedTheme.Sapin;
+
     /// <summary>The light/dark choice, inside the block above. Every theme that shows the contrast setting uses this one too.</summary>
     public bool ShowMode => ShowModeAndContrast;
 
     /// <summary>The usual accent swatches: only under Almatter's own palette.</summary>
-    public bool ShowAccentOptions => !IsNamedThemeActive && !IsSalonThemeActive && !IsGraphiteThemeActive;
+    public bool ShowAccentOptions => !IsNamedThemeActive && !IsSalonThemeActive && !IsGraphiteThemeActive && !IsSapinThemeActive;
 
     /// <summary>
     /// The composers' rows of files waiting to be sent, dropped while empty:
@@ -1099,6 +1103,7 @@ public partial class MainViewModel : ViewModelBase
         : IsNamedThemeActive ? Loc.S.ThemeHintActive(CurrentNamedThemeOption.Name)
         : IsSalonThemeActive ? Loc.S.ThemeHintSalon
         : IsGraphiteThemeActive ? Loc.S.ThemeHintGraphite
+        : IsSapinThemeActive ? Loc.S.ThemeHintSapin
         : Loc.S.ThemeHintNone;
 
     /// <summary>
@@ -5803,14 +5808,17 @@ public partial class MainViewModel : ViewModelBase
         }
         Settings.RefreshColors();
 
-        // The "Almatter", "Salon" and "Graphite" rows preview their palette as
+        // The "Almatter", "Salon", "Graphite" and "Sapin" rows preview their palette as
         // the user's settings make it, whichever theme is in force right now.
         var almatterPalette = ThemeDefinition.Resolve(Settings.ThemeMode, SystemTheme.PrefersDark, Settings.ReducedContrast, Settings.Accent);
         var salonPalette = ThemeDefinition.Resolve(Settings.ThemeMode, SystemTheme.PrefersDark, Settings.ReducedContrast,
             named: AppNamedTheme.Salon);
         var graphitePalette = ThemeDefinition.Resolve(Settings.ThemeMode, SystemTheme.PrefersDark, Settings.ReducedContrast,
             named: AppNamedTheme.Graphite);
-        var selectedTheme = IsNamedThemeActive || IsSalonThemeActive || IsGraphiteThemeActive ? Settings.NamedTheme : AppNamedTheme.None;
+        var sapinPalette = ThemeDefinition.Resolve(Settings.ThemeMode, SystemTheme.PrefersDark, Settings.ReducedContrast,
+            named: AppNamedTheme.Sapin);
+        var selectedTheme = IsNamedThemeActive || IsSalonThemeActive || IsGraphiteThemeActive || IsSapinThemeActive
+            ? Settings.NamedTheme : AppNamedTheme.None;
         foreach (var option in NamedThemeOptions)
         {
             option.IsSelected = option.Theme == selectedTheme;
@@ -5818,6 +5826,7 @@ public partial class MainViewModel : ViewModelBase
             {
                 AppNamedTheme.Salon => salonPalette,
                 AppNamedTheme.Graphite => graphitePalette,
+                AppNamedTheme.Sapin => sapinPalette,
                 _ => almatterPalette,
             }, autumnAccent);
         }
@@ -5825,6 +5834,7 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsNamedThemeActive));
         OnPropertyChanged(nameof(IsSalonThemeActive));
         OnPropertyChanged(nameof(IsGraphiteThemeActive));
+        OnPropertyChanged(nameof(IsSapinThemeActive));
         OnPropertyChanged(nameof(ShowModeAndContrast));
         OnPropertyChanged(nameof(ShowMode));
         OnPropertyChanged(nameof(ShowAccentOptions));
