@@ -666,12 +666,12 @@
                                     </Grid>
                                 </Border>
                             </Button>
-                            <Button Classes="row-button sound-play" Width="36" Command="{Binding PlayNotificationSoundCommand}"
+                            <Button Classes="row-button sound-play" Width="48" Command="{Binding PlayNotificationSoundCommand}"
                                     ToolTip.Tip="{Binding T.SoundPlay, Source={x:Static loc:Loc.Instance}}"
                                     AutomationProperties.Name="{Binding T.SoundPlay, Source={x:Static loc:Loc.Instance}}">
                                 <Border>
-                                    <Path Data="M0 0L9 5.5L0 11z" Fill="{DynamicResource TextPrimaryBrush}"
-                                          Width="9" Height="11" Stretch="None" Margin="2,0,0,0"
+                                    <Path Data="M0 0L12 7L0 14z" Fill="{DynamicResource TextPrimaryBrush}"
+                                          Width="12" Height="14" Stretch="None" Margin="2,0,0,0"
                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                             </Button>
