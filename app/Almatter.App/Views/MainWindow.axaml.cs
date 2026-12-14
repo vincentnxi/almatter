@@ -1561,15 +1561,27 @@ public partial class MainWindow : Window
         textBox.Focus();
     }
 
+    /// <summary>
+    /// Marks a channel drag as handled: the event would otherwise bubble on
+    /// to the window's file-drop handler, which refuses anything that isn't
+    /// a file and would overwrite the Move with None — the cursor then shows
+    /// "forbidden" and the drop never arrives. Anything else (files) is left
+    /// alone for the window to deal with.
+    /// </summary>
     private static void OnZoneDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = e.DataTransfer.Contains(ChannelDragFormat) ? DragDropEffects.Move : DragDropEffects.None;
+        if (e.DataTransfer.Contains(ChannelDragFormat))
+        {
+            e.DragEffects = DragDropEffects.Move;
+            e.Handled = true;
+        }
     }
 
     private async void OnFavoritesDrop(object? sender, DragEventArgs e)
     {
         if (e.DataTransfer.TryGetValue(ChannelDragFormat) is string channelId && DataContext is MainViewModel vm)
         {
+            e.Handled = true;
             await vm.SetFavoriteAsync(channelId, isFavorite: true);
         }
     }
@@ -1578,6 +1590,7 @@ public partial class MainWindow : Window
     {
         if (e.DataTransfer.TryGetValue(ChannelDragFormat) is string channelId && DataContext is MainViewModel vm)
         {
+            e.Handled = true;
             await vm.SetFavoriteAsync(channelId, isFavorite: false);
         }
     }

@@ -26,6 +26,8 @@ public sealed partial class Strings
         DirectMessagesHeader = "MESSAGES PRIVÉS",
         NewConversation = "Nouvelle conversation",
         ChangeStatus = "Changer de statut",
+        ChannelAddFavorite = "Ajouter aux favoris",
+        ChannelRemoveFavorite = "Retirer des favoris",
         ChannelMute = "Mettre en sourdine",
         ChannelUnmute = "Réactiver les notifications",
         ChannelRename = "Renommer pour moi…",

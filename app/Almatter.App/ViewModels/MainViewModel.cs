@@ -6407,6 +6407,10 @@ public partial class MainViewModel : ViewModelBase
         UnreadBadgeStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>The sidebar's right-click "Ajouter aux favoris" / "Retirer des favoris" — the same change a drag onto or out of Favoris makes.</summary>
+    [RelayCommand]
+    private Task ToggleFavoriteAsync(IChannelListItem item) => SetFavoriteAsync(item.Id, !item.IsFavorite);
+
     [RelayCommand]
     private async Task ToggleMuteAsync(IChannelListItem item)
     {
