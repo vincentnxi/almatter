@@ -945,6 +945,26 @@ public partial class MainViewModel : ViewModelBase
         new() { Style = AppEmojiStyle.Twemoji },
     ];
 
+    /// <summary>The Son page's sound menu: the system's own first, then Almatter's, from the quietest-sounding names to the brightest.</summary>
+    public ObservableCollection<NotificationSoundOption> NotificationSoundOptions { get; } =
+    [
+        new() { Sound = AppNotificationSound.Default },
+        new() { Sound = AppNotificationSound.Breath },
+        new() { Sound = AppNotificationSound.Drop },
+        new() { Sound = AppNotificationSound.Wood },
+        new() { Sound = AppNotificationSound.Bubble },
+        new() { Sound = AppNotificationSound.Chime },
+        new() { Sound = AppNotificationSound.Glass },
+    ];
+
+    /// <summary>The row the closed menu shows.</summary>
+    public NotificationSoundOption CurrentNotificationSoundOption =>
+        NotificationSoundOptions.FirstOrDefault(o => o.Sound == Settings.NotificationSound) ?? NotificationSoundOptions[0];
+
+    /// <summary>Whether the sound menu on the Son page is dropped down.</summary>
+    [ObservableProperty]
+    public partial bool IsSoundMenuOpen { get; set; }
+
     /// <summary>The message text size as a number, "15,5" or "15.5" depending on the language.</summary>
     public string MessageFontSizeLabel => FormatFontSize(Settings.MessageFontSize);
 
@@ -1203,6 +1223,7 @@ public partial class MainViewModel : ViewModelBase
         ApplyTheme();
         RefreshFontChoiceSelection();
         RefreshEmojiStyleSelection();
+        RefreshNotificationSoundSelection();
         RefreshFontSizeSelection();
         InitializeEmojiPicker();
         RefreshAppIconTintSelection();
@@ -1272,6 +1293,10 @@ public partial class MainViewModel : ViewModelBase
             else if (e.PropertyName == nameof(AppSettings.CheckForUpdates))
             {
                 OnCheckForUpdatesSettingChanged();
+            }
+            else if (e.PropertyName == nameof(AppSettings.NotificationSound))
+            {
+                RefreshNotificationSoundSelection();
             }
             SettingsStore.Save(Settings);
         };
@@ -1958,6 +1983,7 @@ public partial class MainViewModel : ViewModelBase
             PostId = mention.PostId,
             Badge = badge,
             PlaysSound = badge != NotificationBadge.None || Settings.SoundForAllMessages,
+            Sound = Settings.NotificationSound,
             AvatarPath = await NotificationAvatarPathAsync(mention.AuthorId),
             Initials = initials,
             AvatarHex = AvatarColorFor(mention.AuthorId),
@@ -2000,6 +2026,7 @@ public partial class MainViewModel : ViewModelBase
             // A reaction is always about the user's own message.
             Badge = NotificationBadgeFor(isMention: true, ChannelTypeOf(reaction.ChannelId)),
             PlaysSound = true,
+            Sound = Settings.NotificationSound,
             AvatarPath = await NotificationAvatarPathAsync(reaction.UserId),
             Initials = initials,
             AvatarHex = AvatarColorFor(reaction.UserId),
@@ -5623,6 +5650,7 @@ public partial class MainViewModel : ViewModelBase
         if (!value)
         {
             IsThemeMenuOpen = false;
+            IsSoundMenuOpen = false;
         }
     }
 
@@ -5679,6 +5707,10 @@ public partial class MainViewModel : ViewModelBase
             option.RefreshLanguage();
         }
         foreach (var option in EmojiStyleOptions)
+        {
+            option.RefreshLanguage();
+        }
+        foreach (var option in NotificationSoundOptions)
         {
             option.RefreshLanguage();
         }
@@ -5834,6 +5866,10 @@ public partial class MainViewModel : ViewModelBase
         {
             emojiStyle.RefreshColors();
         }
+        foreach (var sound in NotificationSoundOptions)
+        {
+            sound.RefreshColors();
+        }
 
         ThemeResourcesChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -5878,6 +5914,29 @@ public partial class MainViewModel : ViewModelBase
 
     [RelayCommand]
     private void SetEmojiStyle(AppEmojiStyle style) => Settings.EmojiStyle = style;
+
+    private void RefreshNotificationSoundSelection()
+    {
+        foreach (var option in NotificationSoundOptions)
+        {
+            option.IsSelected = option.Sound == Settings.NotificationSound;
+        }
+        OnPropertyChanged(nameof(CurrentNotificationSoundOption));
+    }
+
+    [RelayCommand]
+    private void ToggleSoundMenu() => IsSoundMenuOpen = !IsSoundMenuOpen;
+
+    /// <summary>Closes the menu; the play button beside it is how to hear the choice.</summary>
+    [RelayCommand]
+    private void SetNotificationSound(AppNotificationSound sound)
+    {
+        Settings.NotificationSound = sound;
+        IsSoundMenuOpen = false;
+    }
+
+    [RelayCommand]
+    private void PlayNotificationSound() => NotificationSounds.Preview(Settings.NotificationSound);
 
     [RelayCommand]
     private void CloseThread()

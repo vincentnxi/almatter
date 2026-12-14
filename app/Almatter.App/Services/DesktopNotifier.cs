@@ -237,7 +237,10 @@ internal sealed class WindowsTrayNotifier : IDesktopNotifier
         data.szInfoTitle = Truncate(notification.IsPersonal ? "🔔 " + notification.Title : notification.Title, 63);
         data.szInfo = Truncate(notification.Text, 255);
         data.dwInfoFlags = _balloonIcon != IntPtr.Zero ? NIIF_USER | NIIF_LARGE_ICON : NIIF_INFO;
-        if (!notification.PlaysSound)
+        // One of Almatter's own sounds: the balloon goes out silent and the
+        // app plays the sound itself, once the balloon is on its way.
+        var ownSound = notification.PlaysSound && notification.Sound != Models.AppNotificationSound.Default;
+        if (!notification.PlaysSound || ownSound)
         {
             data.dwInfoFlags |= NIIF_NOSOUND;
         }
@@ -246,6 +249,10 @@ internal sealed class WindowsTrayNotifier : IDesktopNotifier
         if (!Shell_NotifyIconW(NIM_MODIFY, ref data))
         {
             Diagnostics.CrashLogger.Write("notifications", $"Shell_NotifyIconW refused the notification (error {Marshal.GetLastPInvokeError()})");
+        }
+        else if (ownSound && OperatingSystem.IsWindows())
+        {
+            NotificationSounds.PlayForWindowsNotification(notification.Sound);
         }
 
         if (previousAvatar != IntPtr.Zero)

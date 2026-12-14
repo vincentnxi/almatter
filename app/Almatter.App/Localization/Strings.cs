@@ -250,6 +250,17 @@ public sealed partial class Strings
     public required string FontSizeIncrease { get; init; }
     public required string SoundForAllMessages { get; init; }
     public required string SoundForAllMessagesHint { get; init; }
+    public required string SettingsPageSound { get; init; }
+    public required string NotificationSoundLabel { get; init; }
+    public required string NotificationSoundHint { get; init; }
+    public required string SoundPlay { get; init; }
+    public required string SoundDefault { get; init; }
+    public required string SoundDrop { get; init; }
+    public required string SoundChime { get; init; }
+    public required string SoundGlass { get; init; }
+    public required string SoundWood { get; init; }
+    public required string SoundBreath { get; init; }
+    public required string SoundBubble { get; init; }
     public required string LinkPreviews { get; init; }
     public required string LinkPreviewsHint { get; init; }
     public required string ColoredAuthorNames { get; init; }

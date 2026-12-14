@@ -109,8 +109,11 @@ internal sealed class LinuxDesktopNotifier : IDesktopNotifier
                 // "<b>" or "<a href=…>" must show as typed, not be obeyed.
                 body = NotificationPayload.EscapeMarkup(body);
             }
+            // One of Almatter's own sounds goes as a file the desktop plays;
+            // the system's own, or a file that couldn't be written, by name.
+            var soundFile = notification.PlaysSound ? NotificationSounds.LinuxFilePath(notification.Sound) : null;
             var id = await connection.CallMethodAsync(
-                NotifyMessage(connection, Truncate(title, MaxTitleLength), body, picture, notification.PlaysSound, NotificationIdentity.IconPath),
+                NotifyMessage(connection, Truncate(title, MaxTitleLength), body, picture, notification.PlaysSound, soundFile, NotificationIdentity.IconPath),
                 static (Message message, object? _) => message.GetBodyReader().ReadUInt32(), null);
             Remember(id, notification);
         }
@@ -272,7 +275,7 @@ internal sealed class LinuxDesktopNotifier : IDesktopNotifier
         return writer.CreateMessage();
     }
 
-    private static MessageBuffer NotifyMessage(DBusConnection connection, string title, string body, NotificationPayload.Pixels? picture, bool playsSound, string? appIcon)
+    private static MessageBuffer NotifyMessage(DBusConnection connection, string title, string body, NotificationPayload.Pixels? picture, bool playsSound, string? soundFile, string? appIcon)
     {
         using var writer = connection.GetMessageWriter();
         writer.WriteMethodCallHeader(Bus, ObjectPath, Interface, "Notify", "susssasa{sv}i", MessageFlags.None);
@@ -290,10 +293,10 @@ internal sealed class LinuxDesktopNotifier : IDesktopNotifier
         writer.WriteString("category");
         writer.WriteVariantString("im.received");
         writer.WriteDictionaryEntryStart();
-        writer.WriteString(playsSound ? "sound-name" : "suppress-sound");
+        writer.WriteString(!playsSound ? "suppress-sound" : soundFile is null ? "sound-name" : "sound-file");
         if (playsSound)
         {
-            writer.WriteVariantString("message-new-instant");
+            writer.WriteVariantString(soundFile ?? NotificationSounds.FreedesktopSoundName);
         }
         else
         {

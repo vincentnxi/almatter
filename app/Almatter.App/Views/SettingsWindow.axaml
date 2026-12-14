@@ -204,6 +204,17 @@
             <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
         </Style>
 
+        <!-- The Son page's play button: a square matching the menu beside it. -->
+        <Style Selector="Button.sound-play Border">
+            <Setter Property="Background" Value="{DynamicResource BgPanelBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerStrongBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RowRadiusValue}" />
+        </Style>
+        <Style Selector="Button.sound-play:pointerover Border">
+            <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
+        </Style>
+
         <!-- The check box at the end of an on/off row. -->
         <Style Selector="Border.check">
             <Setter Property="Width" Value="18" />
@@ -257,7 +268,15 @@
                         </StackPanel>
                     </Border>
                 </Button>
-                <Button x:Name="NavGeneral" Classes="row-button nav" Tag="3" Click="OnNavClick">
+                <Button x:Name="NavSound" Classes="row-button nav" Tag="3" Click="OnNavClick">
+                    <Border Classes="nav-pill">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Path Data="M11 5L6 9H2v6h4l5 4V5z M15.5 8.5a5 5 0 0 1 0 7 M19 5a10 10 0 0 1 0 14" />
+                            <TextBlock Text="{Binding T.SettingsPageSound, Source={x:Static loc:Loc.Instance}}" />
+                        </StackPanel>
+                    </Border>
+                </Button>
+                <Button x:Name="NavGeneral" Classes="row-button nav" Tag="4" Click="OnNavClick">
                     <Border Classes="nav-pill">
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <Path Data="M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6" />
@@ -265,7 +284,7 @@
                         </StackPanel>
                     </Border>
                 </Button>
-                <Button x:Name="NavProfile" Classes="row-button nav" Tag="4" Click="OnNavClick">
+                <Button x:Name="NavProfile" Classes="row-button nav" Tag="5" Click="OnNavClick">
                     <Border Classes="nav-pill">
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <Path Data="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z" />
@@ -598,20 +617,6 @@
                 <StackPanel x:Name="PageMessages" Spacing="20" IsVisible="False">
                     <TextBlock Classes="page-title" Text="{Binding T.SettingsPageMessages, Source={x:Static loc:Loc.Instance}}" />
 
-                    <Button Classes="row-button" Command="{Binding ToggleSoundForAllMessagesCommand}">
-                        <Grid ColumnDefinitions="*,Auto" Background="Transparent">
-                            <StackPanel Grid.Column="0" Spacing="2">
-                                <TextBlock Classes="setting-label" Text="{Binding T.SoundForAllMessages, Source={x:Static loc:Loc.Instance}}" />
-                                <TextBlock Classes="setting-hint" Text="{Binding T.SoundForAllMessagesHint, Source={x:Static loc:Loc.Instance}}" />
-                            </StackPanel>
-                            <Border Grid.Column="1" Classes="check" Background="{Binding Settings.SoundForAllMessagesCheckBrush}">
-                                <Path IsVisible="{Binding Settings.SoundForAllMessages}" Data="M4 9l3 3 6-7" />
-                            </Border>
-                        </Grid>
-                    </Button>
-
-                    <Border Classes="separator" />
-
                     <Button Classes="row-button" Command="{Binding ToggleLinkPreviewsCommand}">
                         <Grid ColumnDefinitions="*,Auto" Background="Transparent">
                             <StackPanel Grid.Column="0" Spacing="2">
@@ -634,6 +639,79 @@
                             </StackPanel>
                             <Border Grid.Column="1" Classes="check" Background="{Binding Settings.ColoredAuthorNamesCheckBrush}">
                                 <Path IsVisible="{Binding Settings.ColoredAuthorNames}" Data="M4 9l3 3 6-7" />
+                            </Border>
+                        </Grid>
+                    </Button>
+                </StackPanel>
+
+                <!-- ── SON ───────────────────────────────────────────── -->
+                <StackPanel x:Name="PageSound" Spacing="20" IsVisible="False">
+                    <TextBlock Classes="page-title" Text="{Binding T.SettingsPageSound, Source={x:Static loc:Loc.Instance}}" />
+
+                    <!-- The same drop-down as the theme menu, and a button
+                         beside it to hear the sound picked. -->
+                    <StackPanel Spacing="8">
+                        <StackPanel Spacing="2">
+                            <TextBlock Classes="setting-label" Text="{Binding T.NotificationSoundLabel, Source={x:Static loc:Loc.Instance}}" />
+                            <TextBlock Classes="setting-hint" Text="{Binding T.NotificationSoundHint, Source={x:Static loc:Loc.Instance}}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="SoundMenuButton" Classes="row-button" Width="220" Command="{Binding ToggleSoundMenuCommand}">
+                                <Border Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
+                                        CornerRadius="{DynamicResource RowRadiusValue}" Padding="10,8">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="{Binding CurrentNotificationSoundOption.Name}" FontSize="13" VerticalAlignment="Center" />
+                                        <Path Grid.Column="1" Data="M2 4l4 4 4-4" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.6"
+                                              StrokeLineCap="Round" StrokeJoin="Round" Width="12" Height="12" Stretch="None" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                            </Button>
+                            <Button Classes="row-button sound-play" Width="36" Command="{Binding PlayNotificationSoundCommand}"
+                                    ToolTip.Tip="{Binding T.SoundPlay, Source={x:Static loc:Loc.Instance}}"
+                                    AutomationProperties.Name="{Binding T.SoundPlay, Source={x:Static loc:Loc.Instance}}">
+                                <Border>
+                                    <Path Data="M0 0L9 5.5L0 11z" Fill="{DynamicResource TextPrimaryBrush}"
+                                          Width="9" Height="11" Stretch="None" Margin="2,0,0,0"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                            </Button>
+                        </StackPanel>
+                        <Popup IsOpen="{Binding IsSoundMenuOpen, Mode=TwoWay}" PlacementTarget="{Binding #SoundMenuButton}" Placement="Bottom"
+                               VerticalOffset="4" IsLightDismissEnabled="True" Width="{Binding #SoundMenuButton.Bounds.Width}">
+                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
+                                    CornerRadius="{DynamicResource RowRadiusValue}" Padding="4">
+                                <ItemsControl ItemsSource="{Binding NotificationSoundOptions}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="2" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="models:NotificationSoundOption">
+                                            <Button Classes="row-button"
+                                                    Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).SetNotificationSoundCommand}"
+                                                    CommandParameter="{Binding Sound}">
+                                                <Border Background="{Binding RowBackground}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="10,7">
+                                                    <TextBlock Text="{Binding Name}" Foreground="{Binding TextBrush}" FontSize="13" VerticalAlignment="Center" />
+                                                </Border>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                        </Popup>
+                    </StackPanel>
+
+                    <Border Classes="separator" />
+
+                    <Button Classes="row-button" Command="{Binding ToggleSoundForAllMessagesCommand}">
+                        <Grid ColumnDefinitions="*,Auto" Background="Transparent">
+                            <StackPanel Grid.Column="0" Spacing="2">
+                                <TextBlock Classes="setting-label" Text="{Binding T.SoundForAllMessages, Source={x:Static loc:Loc.Instance}}" />
+                                <TextBlock Classes="setting-hint" Text="{Binding T.SoundForAllMessagesHint, Source={x:Static loc:Loc.Instance}}" />
+                            </StackPanel>
+                            <Border Grid.Column="1" Classes="check" Background="{Binding Settings.SoundForAllMessagesCheckBrush}">
+                                <Path IsVisible="{Binding Settings.SoundForAllMessages}" Data="M4 9l3 3 6-7" />
                             </Border>
                         </Grid>
                     </Button>

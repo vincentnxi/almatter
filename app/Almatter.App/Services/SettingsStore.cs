@@ -51,6 +51,12 @@ internal static class SettingsStore
         // A number this version has no colours for (hand edit, newer
         // version) goes back to the default rather than being kept around.
         settings.AutumnAccent = AutumnAccents.Known(settings.AutumnAccent);
+
+        // Same for a sound: an unknown number would otherwise mean silence.
+        if (!Enum.IsDefined(settings.NotificationSound))
+        {
+            settings.NotificationSound = AppNotificationSound.Default;
+        }
     }
 
     /// <summary>The number Crème was saved under, before Papier replaced it.</summary>

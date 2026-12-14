@@ -26,8 +26,8 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
-        _pages = [PageAppearance, PageText, PageMessages, PageGeneral, PageProfile];
-        _navButtons = [NavAppearance, NavText, NavMessages, NavGeneral, NavProfile];
+        _pages = [PageAppearance, PageText, PageMessages, PageSound, PageGeneral, PageProfile];
+        _navButtons = [NavAppearance, NavText, NavMessages, NavSound, NavGeneral, NavProfile];
         ShowPage(_lastPage);
     }
 
@@ -139,6 +139,10 @@ public partial class SettingsWindow : Window
         if (_vm is not null && page != 0)
         {
             _vm.IsThemeMenuOpen = false;
+        }
+        if (_vm is not null && _pages[page] != PageSound)
+        {
+            _vm.IsSoundMenuOpen = false;
         }
 
         // The names live on the server and may have changed elsewhere.

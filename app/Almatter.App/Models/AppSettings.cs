@@ -229,6 +229,13 @@ public sealed partial class AppSettings : ObservableObject
     partial void OnSoundForAllMessagesChanged(bool value) => OnPropertyChanged(nameof(SoundForAllMessagesCheckBrush));
 
     /// <summary>
+    /// Which sound a notification makes, when it makes one. The system's own
+    /// by default, so nothing changes for whoever never opens the setting.
+    /// </summary>
+    [ObservableProperty]
+    public partial AppNotificationSound NotificationSound { get; set; } = AppNotificationSound.Default;
+
+    /// <summary>
     /// Ask GitHub, shortly after startup and then once a day, whether a newer
     /// Almatter has been published, and say so in a banner. On by default:
     /// the installer is not updated any other way. The request carries
