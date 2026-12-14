@@ -143,8 +143,8 @@ public partial class MainViewModel : ViewModelBase
     /// The channel header, behind the icon in the channel header bar: the
     /// whole Markdown, line breaks, lists and all, drawn by the same
     /// templates as a message in the bubble the icon opens. Refreshed
-    /// whenever the channel list is, so an edited header shows up with the
-    /// next refresh rather than live.
+    /// whenever the channel list is, and live when the server announces a
+    /// change (channel_updated, see RefreshChannelBadgesFromCacheAsync).
     /// </summary>
     private void ShowActiveChannelHeader(string header)
     {
@@ -1538,8 +1538,18 @@ public partial class MainViewModel : ViewModelBase
 
                 try
                 {
-                    var (mentions, reactions, resyncs, cacheResets, liveStatuses) = await _service.GetAndClearNotificationEventsAsync();
+                    var (mentions, reactions, resyncs, cacheResets, liveStatuses, renamedTeams) = await _service.GetAndClearNotificationEventsAsync();
                     await ApplyLiveStatusesAsync(liveStatuses);
+                    // The team's name is otherwise read only when the channel
+                    // list loads: a rename showed up at the next start.
+                    if (renamedTeams.FirstOrDefault(t => t.Id == _teamId) is { } renamedTeam)
+                    {
+                        await Dispatcher.UIThread.InvokeAsync(() =>
+                        {
+                            _teamUrlName = renamedTeam.Name;
+                            TeamName = renamedTeam.DisplayName;
+                        });
+                    }
                     if (_seenCacheResets is { } seenCacheResets && cacheResets != seenCacheResets)
                     {
                         // Only taken note of once the fetch worked: offline,
@@ -6216,7 +6226,10 @@ public partial class MainViewModel : ViewModelBase
                 || previous.TotalMsgCount != c.TotalMsgCount
                 || previous.MsgCount != c.MsgCount
                 || previous.MentionCount != c.MentionCount
-                || previous.LastPostAt != c.LastPostAt;
+                || previous.LastPostAt != c.LastPostAt
+                // Renamed or given a new header live (channel_updated).
+                || previous.DisplayName != c.DisplayName
+                || previous.Header != c.Header;
         });
         if (!changed)
         {
@@ -6230,6 +6243,12 @@ public partial class MainViewModel : ViewModelBase
         {
             PopulateChannels(visibleChannels, _activeChannelId ?? "");
             await PopulateDirectMessagesAsync(allChannels, allowNetwork: false);
+            // The open channel's title bar and header bubble follow a rename
+            // or a new header; ShowActiveChannelName keeps its panels open.
+            if (_activeChannelId is { } activeId && allChannels.FirstOrDefault(c => c.Id == activeId) is { } active)
+            {
+                ShowActiveChannelName(active);
+            }
         });
     }
 

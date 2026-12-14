@@ -958,6 +958,7 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                         "reactions": reactions,
                         "resyncs": crate::ws::resync_count(),
                         "statuses": crate::ws::take_status_changes(),
+                        "teams": crate::ws::take_team_updates(),
                         "cache_resets": crate::db::cache_resets(),
                     })
                 })

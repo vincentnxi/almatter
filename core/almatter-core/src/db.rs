@@ -521,6 +521,35 @@ impl Database {
         Ok(())
     }
 
+    /// A live `channel_updated`: the channel's names, kind and header as the
+    /// server now has them. Counts and read state stay as cached — the
+    /// event's counts are the channel's totals, not this user's view. A
+    /// channel not in the cache is left out (this user is not in it).
+    /// True when a cached channel was changed.
+    pub fn apply_channel_update(&self, channel: &Channel) -> rusqlite::Result<bool> {
+        let updated = self.conn.execute(
+            "UPDATE channels SET name = ?2, display_name = ?3, channel_type = ?4, header = ?5 WHERE id = ?1",
+            params![
+                channel.id,
+                channel.name,
+                channel.display_name,
+                channel.channel_type.as_code(),
+                channel.header,
+            ],
+        )?;
+        Ok(updated > 0)
+    }
+
+    /// A live `update_team`, for a team already cached (one this user is
+    /// in). True when it was; false leaves the cache untouched.
+    pub fn apply_team_update(&self, team: &Team) -> rusqlite::Result<bool> {
+        let updated = self.conn.execute(
+            "UPDATE teams SET name = ?2, display_name = ?3 WHERE id = ?1",
+            params![team.id, team.name, team.display_name],
+        )?;
+        Ok(updated > 0)
+    }
+
     pub fn upsert_user(&self, user: &AuthenticatedUser) -> rusqlite::Result<()> {
         self.conn.execute(
             "INSERT INTO users (id, username, nickname, first_name, last_name)

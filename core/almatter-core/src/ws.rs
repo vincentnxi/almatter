@@ -12,7 +12,7 @@ use tokio_tungstenite::tungstenite::Message;
 
 use crate::api::MattermostClient;
 use crate::db::Database;
-use crate::models::{ChannelType, Post};
+use crate::models::{Channel, ChannelType, Post};
 
 #[derive(Debug, Error)]
 pub enum WsError {
@@ -64,6 +64,22 @@ struct EventData {
     mention_count: Option<i64>,
     /// Set on `status_change` (with `user_id`): someone's new status.
     status: Option<String>,
+    /// Set on `channel_updated`: the channel as it now stands — renamed, a
+    /// new header. The server sends it JSON-encoded inside a string, like
+    /// `post`; `embedded` also takes a plain object.
+    channel: Option<serde_json::Value>,
+    /// Set on `update_team`: the team as it now stands, same encoding.
+    team: Option<serde_json::Value>,
+}
+
+/// Reads a payload field that the server sends as JSON inside a string
+/// (`"channel": "{\"id\":…}"`), or as a plain object should a server ever
+/// send it that way. None when it is neither or does not fit `T`.
+fn embedded<T: serde::de::DeserializeOwned>(value: &serde_json::Value) -> Option<T> {
+    match value {
+        serde_json::Value::String(json) => serde_json::from_str(json).ok(),
+        other => serde_json::from_value(other.clone()).ok(),
+    }
 }
 
 #[derive(Deserialize)]
@@ -192,6 +208,30 @@ pub fn take_status_changes() -> Vec<crate::models::UserStatus> {
         .into_iter()
         .map(|(user_id, status)| crate::models::UserStatus { user_id, status, manual: false })
         .collect()
+}
+
+/// Teams the server announced as changed (renamed) since the app last asked,
+/// newest per team. Drained on each poll tick with the statuses: the app
+/// reads the team's name only when it loads the channel list, so without
+/// this a renamed team kept its old name until the next start.
+static TEAM_UPDATES: Mutex<Option<HashMap<String, crate::models::Team>>> = Mutex::new(None);
+
+/// A user belongs to a handful of teams; this only guards against an app
+/// that stopped draining.
+const MAX_PENDING_TEAMS: usize = 1_000;
+
+fn note_team_update(team: crate::models::Team) {
+    let mut pending = slot(&TEAM_UPDATES);
+    let map = pending.get_or_insert_with(HashMap::new);
+    if map.len() >= MAX_PENDING_TEAMS && !map.contains_key(&team.id) {
+        return;
+    }
+    map.insert(team.id.clone(), team);
+}
+
+/// Takes the team changes announced since the last call.
+pub fn take_team_updates() -> Vec<crate::models::Team> {
+    slot(&TEAM_UPDATES).take().unwrap_or_default().into_values().collect()
 }
 
 /// How many times the live connection has come up in this run, the first
@@ -706,6 +746,43 @@ async fn handle_event(text: &str, user_id: &str, client: &MattermostClient, db: 
                         crate::db::log("ws", &format!("bookmark refresh failed: {e}"));
                     }
                 });
+            }
+            return;
+        }
+        // A channel was renamed, or its header changed. Only those fields
+        // are taken from the event: its counts are the channel's totals,
+        // not this user's read state, which the cache keeps as it is.
+        // A channel not in the cache (one this user is not in) is ignored.
+        Some("channel_updated") => {
+            if let Some(channel) = envelope.data.as_ref().and_then(|d| d.channel.as_ref())
+                .and_then(embedded::<Channel>)
+            {
+                let cache = crate::db::lock(db);
+                if let Err(e) = cache.apply_channel_update(&channel) {
+                    crate::db::note_error(&e);
+                    crate::db::log("ws", &format!("failed to apply a channel update: {e}"));
+                }
+            }
+            return;
+        }
+        // A team was renamed. Passed on to the app only for a team this
+        // user is in (one the cache already holds): the server can tell
+        // about others, and their names are none of this app's business.
+        Some("update_team") => {
+            if let Some(team) = envelope.data.as_ref().and_then(|d| d.team.as_ref())
+                .and_then(embedded::<crate::models::Team>)
+            {
+                let applied = {
+                    let cache = crate::db::lock(db);
+                    cache.apply_team_update(&team).unwrap_or_else(|e| {
+                        crate::db::note_error(&e);
+                        crate::db::log("ws", &format!("failed to apply a team update: {e}"));
+                        false
+                    })
+                };
+                if applied {
+                    note_team_update(team);
+                }
             }
             return;
         }
@@ -1544,6 +1621,86 @@ mod tests {
         }
         drop(cache);
         db
+    }
+
+    /// A rename or a new header shows up live, and the user's read state
+    /// survives: the event's counts are the channel's own totals, and taking
+    /// them would mark the channel read or unread out of nowhere.
+    #[tokio::test]
+    async fn a_channel_update_renames_and_keeps_read_state() {
+        let db = db_with_unread_channels(&["renamed", "untouched"]);
+        let client = MattermostClient::new("http://127.0.0.1:1");
+        let channel = json!({
+            "id": "renamed", "team_id": "t1", "name": "renamed-url", "display_name": "Équipe projet 🎉",
+            "type": "P", "header": "Nouvel en-tête", "total_msg_count": 999, "msg_count": 0,
+        });
+        // As the server sends it: the channel JSON-encoded inside a string.
+        let event = json!({ "event": "channel_updated", "data": { "channel": channel.to_string() } });
+
+        handle_event(&event.to_string(), "me", &client, db).await;
+
+        let channels = db.lock().unwrap().cached_channels_for_team("t1").unwrap();
+        let renamed = channels.iter().find(|c| c.id == "renamed").unwrap();
+        assert_eq!(renamed.display_name, "Équipe projet 🎉");
+        assert_eq!(renamed.name, "renamed-url");
+        assert_eq!(renamed.header, "Nouvel en-tête");
+        assert_eq!(renamed.channel_type, ChannelType::Private);
+        assert_eq!((renamed.total_msg_count, renamed.msg_count, renamed.mention_count), (10, 7, 2), "read state kept");
+        let untouched = channels.iter().find(|c| c.id == "untouched").unwrap();
+        assert_eq!(untouched.display_name, "untouched");
+
+        // A plain object is read too, should a server send one.
+        let event = json!({ "event": "channel_updated", "data": { "channel": {
+            "id": "renamed", "team_id": "t1", "name": "renamed-url", "display_name": "Encore", "type": "P",
+        } } });
+        handle_event(&event.to_string(), "me", &client, db).await;
+        let channels = db.lock().unwrap().cached_channels_for_team("t1").unwrap();
+        assert_eq!(channels.iter().find(|c| c.id == "renamed").unwrap().display_name, "Encore");
+    }
+
+    /// A channel this user is not in must not appear because the server
+    /// mentioned it, and a malformed payload changes nothing.
+    #[tokio::test]
+    async fn a_channel_update_for_an_unknown_channel_or_garbage_changes_nothing() {
+        let db = db_with_unread_channels(&["known"]);
+        let client = MattermostClient::new("http://127.0.0.1:1");
+        let stranger = json!({ "id": "stranger", "team_id": "t1", "name": "s", "display_name": "S", "type": "O" });
+        handle_event(
+            &json!({ "event": "channel_updated", "data": { "channel": stranger.to_string() } }).to_string(),
+            "me", &client, db,
+        ).await;
+        handle_event(
+            &json!({ "event": "channel_updated", "data": { "channel": "{not json" } }).to_string(),
+            "me", &client, db,
+        ).await;
+        handle_event(r#"{"event":"channel_updated","data":{}}"#, "me", &client, db).await;
+
+        let channels = db.lock().unwrap().cached_channels_for_team("t1").unwrap();
+        assert_eq!(channels.len(), 1);
+        assert_eq!(channels[0].display_name, "known");
+    }
+
+    /// The team's new name is cached and handed to the app once; a team this
+    /// user is not in is neither cached nor passed on.
+    #[tokio::test]
+    async fn a_team_update_is_cached_and_handed_over_once_for_own_teams_only() {
+        let db = db_with_unread_channels(&[]);
+        let client = MattermostClient::new("http://127.0.0.1:1");
+        let event = |id: &str, name: &str| {
+            let team = json!({ "id": id, "name": "acme", "display_name": name, "email": "x@example.test" });
+            json!({ "event": "update_team", "data": { "team": team.to_string() } }).to_string()
+        };
+
+        handle_event(&event("t1", "Acmé renommée"), "me", &client, db).await;
+        handle_event(&event("other-team", "Pas la mienne"), "me", &client, db).await;
+
+        let cached = db.lock().unwrap().cached_teams().unwrap();
+        assert_eq!(cached.len(), 1);
+        assert_eq!(cached[0].display_name, "Acmé renommée");
+        let mine: Vec<_> = take_team_updates().into_iter().filter(|t| t.id == "t1" || t.id == "other-team").collect();
+        assert_eq!(mine.len(), 1);
+        assert_eq!(mine[0].display_name, "Acmé renommée");
+        assert!(take_team_updates().iter().all(|t| t.id != "t1"), "a drain, not a peek");
     }
 
     fn read_state(db: &Mutex<Database>, channel_id: &str) -> (i64, i64) {

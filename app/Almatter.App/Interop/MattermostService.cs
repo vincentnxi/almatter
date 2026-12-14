@@ -266,12 +266,13 @@ public sealed class MattermostService
     /// each time the live connection came back and caught up, which is the
     /// caller's cue to fetch the open channel again. <c>CacheResets</c> moves
     /// each time the core replaced a damaged cache: the cache is empty, and
-    /// the caller fetches everything on screen again.
+    /// the caller fetches everything on screen again. <c>Teams</c> are this
+    /// user's teams renamed live since the last call.
     /// </summary>
-    public async Task<(List<MentionEventDto> Mentions, List<ReactionEventDto> Reactions, long Resyncs, long CacheResets, List<UserStatusDto> Statuses)> GetAndClearNotificationEventsAsync()
+    public async Task<(List<MentionEventDto> Mentions, List<ReactionEventDto> Reactions, long Resyncs, long CacheResets, List<UserStatusDto> Statuses, List<TeamDto> Teams)> GetAndClearNotificationEventsAsync()
     {
         var data = await CallAsync<MentionEventsData>(new JsonObject { ["command"] = "get_and_clear_mention_events" });
-        return (data.Events, data.Reactions, data.Resyncs, data.CacheResets, data.Statuses);
+        return (data.Events, data.Reactions, data.Resyncs, data.CacheResets, data.Statuses, data.Teams);
     }
 
     public async Task<List<UserDto>> GetCachedUsersAsync(IEnumerable<string> userIds)

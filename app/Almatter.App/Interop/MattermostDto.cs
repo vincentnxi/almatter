@@ -448,4 +448,6 @@ internal sealed class MentionEventsData
     [JsonPropertyName("cache_resets")] public long CacheResets { get; set; }
     /// <summary>Statuses announced live since the last drain; see ws::take_status_changes in the core.</summary>
     [JsonPropertyName("statuses")] public List<UserStatusDto> Statuses { get; set; } = [];
+    /// <summary>This user's teams renamed live since the last drain; see ws::take_team_updates in the core.</summary>
+    [JsonPropertyName("teams")] public List<TeamDto> Teams { get; set; } = [];
 }
