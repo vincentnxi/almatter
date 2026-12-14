@@ -104,7 +104,7 @@ delete your data (saved sign-in, settings, cached messages). That data lives in
 **Requirements:** a 64-bit (x86-64) distribution from Ubuntu 22.04, Debian 12, Fedora 35,
 Linux Mint 21 or later (glibc 2.34 or newer). To stay signed in between launches, a
 desktop keyring (GNOME Keyring, KWallet, KeePassXC…); without one, Almatter asks for your
-password at each start. Tested on Ubuntu with GNOME; other desktops should work but are
+password at each start. Tested on Ubuntu and Debian 13 with GNOME; other desktops should work but are
 not checked yet.
 
 1. Download `Almatter-<version>-x86_64.AppImage` from the
@@ -389,7 +389,7 @@ données se trouvent dans `%LOCALAPPDATA%\Almatter`.
 **Configuration requise :** une distribution 64 bits (x86-64) à partir d'Ubuntu 22.04,
 Debian 12, Fedora 35 ou Linux Mint 21 (glibc 2.34 ou plus récente). Pour rester connecté
 d'un lancement à l'autre, un trousseau de bureau (GNOME Keyring, KWallet, KeePassXC…) ;
-sans lui, Almatter demande votre mot de passe à chaque démarrage. Testé sur Ubuntu avec
+sans lui, Almatter demande votre mot de passe à chaque démarrage. Testé sur Ubuntu et Debian 13 avec
 GNOME ; les autres bureaux devraient fonctionner mais ne sont pas encore vérifiés.
 
 1. Téléchargez `Almatter-<version>-x86_64.AppImage` depuis la
