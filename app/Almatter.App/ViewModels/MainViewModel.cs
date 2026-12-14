@@ -2965,7 +2965,7 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Called from MainWindow's code-behind after a long-press-drag within
+    /// Called from MainWindow's code-behind after a row is dropped at a chosen place in
     /// Favoris — moves the dragged item to sit right before/after the drop
     /// target, in whichever of FavoriteChannels/FavoriteDirectMessages both
     /// ids actually belong to (dragging a channel onto a DM row, or vice

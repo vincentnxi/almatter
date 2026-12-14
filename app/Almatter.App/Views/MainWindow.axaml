@@ -729,7 +729,7 @@
                                 </StackPanel>
                             </Button>
 
-                            <ItemsControl ItemsSource="{Binding FavoriteChannels}" Classes="section-list" IsVisible="{Binding ShowFavoritesList}" ItemTemplate="{StaticResource ChannelRowTemplate}">
+                            <ItemsControl x:Name="FavoriteChannelsList" ItemsSource="{Binding FavoriteChannels}" Classes="section-list" IsVisible="{Binding ShowFavoritesList}" ItemTemplate="{StaticResource ChannelRowTemplate}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <StackPanel />
@@ -737,7 +737,7 @@
                                 </ItemsControl.ItemsPanel>
                             </ItemsControl>
 
-                            <ItemsControl ItemsSource="{Binding FavoriteDirectMessages}" Classes="section-list" IsVisible="{Binding ShowFavoritesList}" ItemTemplate="{StaticResource DirectMessageRowTemplate}">
+                            <ItemsControl x:Name="FavoriteDirectMessagesList" ItemsSource="{Binding FavoriteDirectMessages}" Classes="section-list" IsVisible="{Binding ShowFavoritesList}" ItemTemplate="{StaticResource DirectMessageRowTemplate}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <StackPanel Spacing="3" />
