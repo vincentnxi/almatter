@@ -1,8 +1,7 @@
 # Redraws the Almatter logo in every form the app ships:
 #
-#   app/Almatter.App/Assets/almatter-logo.{png,ico}        blue, the executable's and installer's icon
-#   app/Almatter.App/Assets/AppIcons/<tint>.ico            the six tints the reader can pick in Apparence
-#   app/Almatter.App/DebugAssets/...                       the same files with a yellow folded corner,
+#   app/Almatter.App/Assets/almatter-logo.{png,ico}        the executable's and installer's icon
+#   app/Almatter.App/DebugAssets/almatter-logo.{png,ico}   the same with a yellow folded corner,
 #                                                          used by Debug builds only (see the csproj)
 #
 # Every size in an .ico is drawn on its own (supersampled, then filtered down),
@@ -14,17 +13,8 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
-# The tints, in the order the settings show them. Blue is the same dark blue as
-# the official Mattermost desktop app icon. All are dark enough for the white
-# stripes to read the same. Keep in step with Models/AppIconTint.cs.
-$tints = [ordered]@{
-    blue      = @(0x28, 0x42, 0x7B)
-    orange    = @(0xB8, 0x4A, 0x12)
-    green     = @(0x2E, 0x6B, 0x45)
-    violet    = @(0x5A, 0x3F, 0x8F)
-    raspberry = @(0xA3, 0x2B, 0x4C)
-    graphite  = @(0x3B, 0x3F, 0x47)
-}
+# The same dark blue as the official Mattermost desktop app icon.
+$background = [System.Drawing.Color]::FromArgb(255, 0x28, 0x42, 0x7B)
 $foreground = [System.Drawing.Color]::White
 # The Debug builds' folded corner: top right, where nothing else is drawn
 # (Windows puts the unread-count badge bottom right).
@@ -44,11 +34,8 @@ $stripes = @(
     @{ X = 153.6; Y = 107.3; Length = 171 }
 )
 
-# The executable's icon carries every size Windows may ask for; the tints,
-# swapped in at run time, keep the common ones (Windows scales between them)
-# so the six of them stay small.
-$fullSizes = 16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 128, 256
-$tintSizes = 16, 20, 24, 32, 40, 48, 64, 256
+# Every size Windows may ask for.
+$sizes = 16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 128, 256
 $supersample = 8
 
 $app = Join-Path $PSScriptRoot '..\app\Almatter.App'
@@ -148,16 +135,16 @@ function Get-DibBytes([System.Drawing.Bitmap] $bitmap) {
     return , $ms.ToArray()
 }
 
-# Writes <dir>\<name>.ico (and <name>.png at 256 px when asked). The 256 px
+# Writes <dir>\almatter-logo.ico and almatter-logo.png (256 px). The 256 px
 # frame is stored as PNG (the usual convention, keeps the file small).
-function Write-Logo([int[]] $rgb, [bool] $mark, [string] $dir, [string] $name, [int[]] $sizes, [bool] $png) {
+function Write-Logo([bool] $mark, [string] $dir) {
+    $name = 'almatter-logo'
     New-Item -ItemType Directory -Force $dir | Out-Null
-    $background = [System.Drawing.Color]::FromArgb(255, $rgb[0], $rgb[1], $rgb[2])
     $frames = foreach ($size in $sizes) {
         $bmp = New-LogoBitmap $size $background $mark
         $bytes = if ($size -eq 256) { Get-PngBytes $bmp } else { Get-DibBytes $bmp }
         , @($size, $bytes)
-        if ($png -and $size -eq 256) { $bmp.Save((Join-Path $dir "$name.png"), [System.Drawing.Imaging.ImageFormat]::Png) }
+        if ($size -eq 256) { $bmp.Save((Join-Path $dir "$name.png"), [System.Drawing.Imaging.ImageFormat]::Png) }
         $bmp.Dispose()
     }
 
@@ -183,9 +170,5 @@ function Write-Logo([int[]] $rgb, [bool] $mark, [string] $dir, [string] $name, [
 }
 
 foreach ($debug in $false, $true) {
-    $root = Join-Path $app $(if ($debug) { 'DebugAssets' } else { 'Assets' })
-    Write-Logo $tints.blue $debug $root 'almatter-logo' $fullSizes $true
-    foreach ($tint in $tints.Keys) {
-        Write-Logo $tints[$tint] $debug (Join-Path $root 'AppIcons') $tint $tintSizes $false
-    }
+    Write-Logo $debug (Join-Path $app $(if ($debug) { 'DebugAssets' } else { 'Assets' }))
 }

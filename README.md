@@ -63,7 +63,7 @@ fraction of that, and to stay usable on older machines.
   reduced-contrast mode, nine named colour themes (Aube and Crépuscule on a gradient, Salon in
   slate greys, light or dark, Nord, Escale in navy and tangerine, Cardamome, Automne in warm fog greys with a rust, gold or moss accent, Papier in warm paper and stone greys, Graphite, light with a dark sidebar or dark, Sapin in pine greens and copper, light with a pine sidebar or dark), message text size set to the half point, a choice
   between the official client's Open Sans, Lato and the system UI font, and between the
-  system's emoji and Twemoji, and six tints for the app icon, also shown on notifications. A "new" line marks where the unread messages start, and
+  system's emoji and Twemoji. A "new" line marks where the unread messages start, and
   messages that mention you stand out. The settings open in a window of their own, where
   you can also change your first name, last name and nickname.
 

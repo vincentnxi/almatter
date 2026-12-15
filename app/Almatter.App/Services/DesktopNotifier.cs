@@ -36,20 +36,17 @@ internal interface IDesktopNotifier : IDisposable
     /// initials on their avatar colour, as in the app.
     /// </summary>
     void Show(Models.DesktopNotification notification);
-
-    /// <summary>Redraws the notification-area icon from an .ico file (see AppIcon). Null or unreadable keeps the current one.</summary>
-    void SetIcon(string? iconPath);
 }
 
 internal static class DesktopNotifier
 {
-    public static IDesktopNotifier Create(Window window, string? iconPath)
+    public static IDesktopNotifier Create(Window window)
     {
         if (OperatingSystem.IsWindows())
         {
             try
             {
-                return new WindowsTrayNotifier(window, iconPath);
+                return new WindowsTrayNotifier(window);
             }
             catch (Exception ex)
             {
@@ -68,7 +65,6 @@ internal static class DesktopNotifier
     {
         public event EventHandler<Models.DesktopNotification>? Clicked { add { } remove { } }
         public void Show(Models.DesktopNotification notification) { }
-        public void SetIcon(string? iconPath) { }
         public void Dispose() { }
     }
 }
@@ -113,10 +109,10 @@ internal sealed class WindowsTrayNotifier : IDesktopNotifier
 
     private readonly Window _window;
     private readonly IntPtr _hwnd;
-    private IntPtr _icon;
+    private readonly IntPtr _icon;
 
     /// <summary>False when <see cref="_icon"/> is the shared system icon, which must never be destroyed.</summary>
-    private bool _ownsIcon;
+    private readonly bool _ownsIcon;
 
     /// <summary>
     /// Sent to every top-level window when Explorer restarts. The notification
@@ -138,19 +134,13 @@ internal sealed class WindowsTrayNotifier : IDesktopNotifier
 
     public event EventHandler<Models.DesktopNotification>? Clicked;
 
-    public WindowsTrayNotifier(Window window, string? iconPath)
+    public WindowsTrayNotifier(Window window)
     {
         _window = window;
         _hwnd = window.TryGetPlatformHandle()?.Handle
             ?? throw new InvalidOperationException("The window has no native handle yet.");
 
-        // The logo in the chosen tint when its file is there (see AppIcon),
-        // else the one built into the executable.
-        _icon = ExtractIcon(iconPath);
-        if (_icon == IntPtr.Zero)
-        {
-            _icon = ExtractIcon(Environment.ProcessPath);
-        }
+        _icon = ExtractIcon(Environment.ProcessPath);
         _ownsIcon = _icon != IntPtr.Zero;
 
         // Windows accepts a notification-area icon with no image, then
@@ -176,8 +166,8 @@ internal sealed class WindowsTrayNotifier : IDesktopNotifier
     }
 
     /// <summary>
-    /// The first icon in an .ico or executable file, or zero. ExtractIconW
-    /// answers 1, not zero, for a file that holds no icon at all.
+    /// The first icon in an executable file, or zero. ExtractIconW answers 1,
+    /// not zero, for a file that holds no icon at all.
     /// </summary>
     private static IntPtr ExtractIcon(string? path)
     {
@@ -187,36 +177,6 @@ internal sealed class WindowsTrayNotifier : IDesktopNotifier
         }
         var icon = ExtractIconW(IntPtr.Zero, path, 0);
         return icon == new IntPtr(1) ? IntPtr.Zero : icon;
-    }
-
-    public void SetIcon(string? iconPath)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-        var icon = ExtractIcon(iconPath);
-        if (icon == IntPtr.Zero)
-        {
-            return;
-        }
-        var data = NewData();
-        data.uFlags = NIF_ICON;
-        data.hIcon = icon;
-        if (!Shell_NotifyIconW(NIM_MODIFY, ref data))
-        {
-            DestroyIcon(icon);
-            return;
-        }
-        // The shell has its own copy now; the old one can go.
-        var previous = _icon;
-        var ownedPrevious = _ownsIcon;
-        _icon = icon;
-        _ownsIcon = true;
-        if (ownedPrevious)
-        {
-            DestroyIcon(previous);
-        }
     }
 
     public void Show(Models.DesktopNotification notification)
