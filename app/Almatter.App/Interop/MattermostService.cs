@@ -750,7 +750,8 @@ public sealed class MattermostService
     /// a plain text message, this has no offline fallback: it either
     /// succeeds or throws.
     /// </summary>
-    public async Task<FileDto> UploadFileAsync(string baseUrl, string token, string channelId, string filePath)
+    /// <param name="uploadId">The caller's own name for this upload, to ask <see cref="GetUploadProgressAsync"/> how far it has got; null when nobody will ask.</param>
+    public async Task<FileDto> UploadFileAsync(string baseUrl, string token, string channelId, string filePath, string? uploadId = null)
     {
         var request = new JsonObject
         {
@@ -760,8 +761,29 @@ public sealed class MattermostService
             ["channel_id"] = channelId,
             ["file_path"] = filePath,
         };
+        if (uploadId is not null)
+        {
+            request["upload_id"] = uploadId;
+        }
         var data = await CallAsync<UploadFileData>(request);
         return data.File;
+    }
+
+    /// <summary>
+    /// Bytes sent so far and the total for an <see cref="UploadFileAsync"/>
+    /// still running under <paramref name="uploadId"/>; null before the file
+    /// has been read and once the upload is over. Answers at once: the core
+    /// neither goes to the network nor touches the cache for it.
+    /// </summary>
+    public async Task<(long Sent, long Total)?> GetUploadProgressAsync(string uploadId)
+    {
+        var request = new JsonObject
+        {
+            ["command"] = "upload_progress",
+            ["upload_id"] = uploadId,
+        };
+        var data = await CallAsync<UploadProgressData>(request);
+        return data is { Sent: { } sent, Total: { } total } ? (sent, total) : null;
     }
 
     /// <summary>Edits an already-sent message's text — the server enforces who's actually allowed to.</summary>

@@ -15,7 +15,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use crate::api::{fetch_external_bytes, ApiError, MattermostClient};
+use crate::api::{fetch_external_bytes, upload_progress, ApiError, MattermostClient};
 use crate::db::Database;
 use crate::sync::SyncEngine;
 
@@ -336,12 +336,23 @@ enum Request {
     /// `file_path` is a local path already on disk (the UI's own file
     /// picker result), read here rather than the caller sending raw bytes
     /// through JSON.
+    ///
+    /// `upload_id`, when given, is the caller's own name for this upload:
+    /// `UploadProgress` with the same id tells how far it has got while this
+    /// call is still running.
     UploadFile {
         base_url: String,
         token: String,
         channel_id: String,
         file_path: String,
+        #[serde(default)]
+        upload_id: Option<String>,
     },
+    /// Bytes sent so far and the total for a running `UploadFile`, asked from
+    /// another thread while that call blocks. `sent` and `total` are null
+    /// before the file has been read and once the upload is over. Touches
+    /// neither the network nor the cache, so it answers at once.
+    UploadProgress { upload_id: String },
     /// Edits an already-sent message. Server-enforced permission (only the
     /// author, normally) — this doesn't check that itself.
     EditMessage {
@@ -786,7 +797,7 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                 }
             }
         }
-        Request::UploadFile { base_url, token, channel_id, file_path } => {
+        Request::UploadFile { base_url, token, channel_id, file_path, upload_id } => {
             let client = MattermostClient::new(base_url).with_token(token);
             match read_file_bytes(file_path.clone()).await {
                 Ok(bytes) => {
@@ -794,8 +805,10 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                         .file_name()
                         .map(|n| n.to_string_lossy().to_string())
                         .unwrap_or(file_path);
+                    // Held until the upload is over: dropping it removes the entry.
+                    let tracker = upload_id.map(|id| upload_progress::Tracker::start(id, bytes.len() as u64));
                     client
-                        .upload_file(&channel_id, &file_name, bytes)
+                        .upload_file(&channel_id, &file_name, bytes, tracker.as_ref().map(|t| t.counter()))
                         .await
                         .map(|info| json!({ "file": info }))
                         .map_err(error_text)
@@ -803,6 +816,10 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                 Err(e) => Err(e),
             }
         }
+        Request::UploadProgress { upload_id } => Ok(match upload_progress::progress(&upload_id) {
+            Some((sent, total)) => json!({ "sent": sent, "total": total }),
+            None => json!({ "sent": null, "total": null }),
+        }),
         Request::EditMessage { base_url, token, post_id, message } => {
             let client = MattermostClient::new(base_url).with_token(token);
             client

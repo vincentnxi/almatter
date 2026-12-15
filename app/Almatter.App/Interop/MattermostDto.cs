@@ -407,6 +407,13 @@ internal sealed class UploadFileData
     [JsonPropertyName("file")] public FileDto File { get; set; } = new();
 }
 
+/// <summary>How far a running upload has got; both null when none is running under that id.</summary>
+internal sealed class UploadProgressData
+{
+    [JsonPropertyName("sent")] public long? Sent { get; set; }
+    [JsonPropertyName("total")] public long? Total { get; set; }
+}
+
 internal sealed class FlushOutboxData
 {
     [JsonPropertyName("flushed")] public int Flushed { get; set; }

@@ -44,6 +44,7 @@ namespace Almatter.App.Interop;
 [JsonSerializable(typeof(Envelope<UpdateCheckData>))]
 [JsonSerializable(typeof(Envelope<DownloadedUpdateData>))]
 [JsonSerializable(typeof(Envelope<UploadFileData>))]
+[JsonSerializable(typeof(Envelope<UploadProgressData>))]
 [JsonSerializable(typeof(Envelope<UserIdsData>))]
 [JsonSerializable(typeof(Envelope<UsersData>))]
 internal sealed partial class CoreJsonContext : JsonSerializerContext

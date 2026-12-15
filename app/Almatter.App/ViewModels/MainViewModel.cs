@@ -2423,9 +2423,9 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>
     /// Opens the platform file picker (via the code-behind-supplied
     /// callback) and uploads whatever was chosen right away — before the
-    /// message itself is sent — so the composer can show a real filename
-    /// chip and the eventual send is just attaching an id that already
-    /// exists server-side, not waiting on the upload too.
+    /// message itself is sent — so the eventual send is usually just
+    /// attaching an id that already exists server-side, not waiting on the
+    /// upload too.
     /// </summary>
     private async Task AttachFilesAsync(ObservableCollection<PendingAttachmentItem> target)
     {
@@ -2486,11 +2486,13 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Uploads the noted (dropped) files among <paramref name="attachments"/>
-    /// to the channel the message is going to, and returns every file id to
-    /// send. Null when an upload failed: the error is shown and the message
-    /// isn't sent, the composer keeping its text and its files. An item is
-    /// uploaded once — a retry after a failure only sends the ones left.
+    /// Gets every file among <paramref name="attachments"/> onto the server
+    /// and returns the file ids to send: waits for picked or pasted files
+    /// still uploading, and uploads the noted (dropped) ones now, to the
+    /// channel the message is going to. Null when an upload failed: the error
+    /// is shown and the message isn't sent, the composer keeping its text and
+    /// its files. An item is uploaded once — a retry after a failure only
+    /// sends the ones left.
     /// </summary>
     private async Task<List<string>?> UploadNotedAttachmentsAsync(string channelId, List<PendingAttachmentItem> attachments)
     {
@@ -2503,13 +2505,8 @@ public partial class MainViewModel : ViewModelBase
         {
             foreach (var attachment in attachments.Where(a => a.FileId is null && a.LocalPath is not null))
             {
-                try
+                if (!await EnsureUploadedAsync(channelId, attachment))
                 {
-                    attachment.FileId = (await _service.UploadFileAsync(_session.BaseUrl, _session.Token, channelId, attachment.LocalPath!)).Id;
-                }
-                catch (MattermostServiceException ex)
-                {
-                    ErrorMessage = ex.Message;
                     return null;
                 }
             }
@@ -2521,22 +2518,107 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Set while a send uploads its dropped files, so a second Enter doesn't upload them twice.</summary>
+    /// <summary>Set while a send waits for its files, so a second Enter doesn't send the message twice.</summary>
     private bool _uploadingForSend;
 
+    /// <summary>
+    /// Picked or pasted files: each shows in the composer at once, then they
+    /// upload one at a time, each with its progress bar. One that fails goes
+    /// away again, its error shown; one removed by the user before its turn
+    /// isn't uploaded at all. Returns once every upload is over, so the
+    /// caller can delete a pasted image's temporary copy.
+    /// </summary>
     private async Task UploadAttachmentsAsync(string channelId, IReadOnlyList<string> paths, ObservableCollection<PendingAttachmentItem> target)
     {
-        foreach (var path in paths)
+        var items = paths.Select(path => new PendingAttachmentItem { LocalPath = path, FileName = Path.GetFileName(path) }).ToList();
+        foreach (var item in items)
         {
-            try
+            target.Add(item);
+        }
+        foreach (var item in items)
+        {
+            if (!target.Contains(item))
             {
-                var file = await _service.UploadFileAsync(_session.BaseUrl, _session.Token, channelId, path);
-                target.Add(new PendingAttachmentItem { FileId = file.Id, FileName = file.Name });
+                continue;
             }
-            catch (MattermostServiceException ex)
+            if (!await EnsureUploadedAsync(channelId, item))
             {
-                ErrorMessage = ex.Message;
+                target.Remove(item);
             }
+        }
+    }
+
+    /// <summary>
+    /// The file's upload, started now unless it already has been (by the
+    /// paste that added it, or by Send pressed meanwhile): everyone waits on
+    /// the same one. True once the file is on the server.
+    /// </summary>
+    private Task<bool> EnsureUploadedAsync(string channelId, PendingAttachmentItem item)
+    {
+        if (item.FileId is not null)
+        {
+            return Task.FromResult(true);
+        }
+        if (item.LocalPath is null)
+        {
+            return Task.FromResult(false);
+        }
+        return item.Upload ??= UploadWithProgressAsync(channelId, item);
+    }
+
+    /// <summary>How often a running upload's progress is asked of the core.</summary>
+    private static readonly TimeSpan UploadProgressInterval = TimeSpan.FromMilliseconds(150);
+
+    /// <summary>The furthest the bar goes before the server confirms the upload (see <see cref="UploadWithProgressAsync"/>).</summary>
+    private const double UploadProgressCap = 0.95;
+
+    /// <summary>
+    /// Uploads one file under an id of its own, asking the core how far it
+    /// has got every <see cref="UploadProgressInterval"/> while it runs (the
+    /// core can't call back, see upload_progress.rs).
+    ///
+    /// The core counts the bytes handed to the connection, and Windows keeps
+    /// a reserve of them before they are really on the wire: measured
+    /// 2026-12-15 against a slow local server, the count ran up to 1.3 MB
+    /// ahead of what had arrived, and reached the end seconds before the
+    /// server did. So the bar stops at <see cref="UploadProgressCap"/> until
+    /// the server answers, never showing "done" early; that wait also covers
+    /// the server finishing with the file (thumbnails for an image).
+    /// </summary>
+    private async Task<bool> UploadWithProgressAsync(string channelId, PendingAttachmentItem item)
+    {
+        var uploadId = Guid.NewGuid().ToString("N");
+        item.Progress = 0;
+        item.IsUploading = true;
+        try
+        {
+            var upload = _service.UploadFileAsync(_session.BaseUrl, _session.Token, channelId, item.LocalPath!, uploadId);
+            while (await Task.WhenAny(upload, Task.Delay(UploadProgressInterval)) != upload)
+            {
+                try
+                {
+                    if (await _service.GetUploadProgressAsync(uploadId) is { Total: > 0 } progress)
+                    {
+                        item.Progress = Math.Min(UploadProgressCap, (double)progress.Sent / progress.Total);
+                    }
+                }
+                catch (MattermostServiceException)
+                {
+                    // Only the bar is affected: it stays where it was.
+                }
+            }
+            item.FileId = (await upload).Id;
+            return true;
+        }
+        catch (MattermostServiceException ex)
+        {
+            ErrorMessage = ex.Message;
+            item.Upload = null;
+            return false;
+        }
+        finally
+        {
+            item.IsUploading = false;
         }
     }
 

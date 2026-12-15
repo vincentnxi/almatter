@@ -83,6 +83,11 @@ fn upload_http_client() -> reqwest::Client {
         .clone()
 }
 
+/// Size of the pieces an upload with progress is sent in: small enough for
+/// the bar to move smoothly on a slow link, large enough not to cost
+/// anything on a fast one.
+const UPLOAD_CHUNK: usize = 64 * 1024;
+
 /// Posts in the page `get_posts` asks for: the server's own default.
 pub const POSTS_PAGE: u32 = 60;
 
@@ -723,8 +728,40 @@ impl MattermostClient {
     /// `create_post`'s `file_ids`. Unlike a text message, there's no offline
     /// queue for this — an upload genuinely requires a live connection, so a
     /// failure here just fails the attach attempt outright.
-    pub async fn upload_file(&self, channel_id: &str, file_name: &str, bytes: Vec<u8>) -> Result<FileInfo, ApiError> {
-        let part = reqwest::multipart::Part::bytes(bytes).file_name(file_name.to_string());
+    ///
+    /// `sent`, when given, counts the bytes as the HTTP client takes them to
+    /// write (see `upload_progress`): the body goes out in chunks of
+    /// [`UPLOAD_CHUNK`], each counted when the connection is ready for it,
+    /// so the count follows the network, not the reading of the file.
+    pub async fn upload_file(
+        &self,
+        channel_id: &str,
+        file_name: &str,
+        bytes: Vec<u8>,
+        sent: Option<Arc<std::sync::atomic::AtomicU64>>,
+    ) -> Result<FileInfo, ApiError> {
+        let part = match sent {
+            None => reqwest::multipart::Part::bytes(bytes),
+            Some(sent) => {
+                let total = bytes.len() as u64;
+                // One chunk copied out at a time, so the file is never held
+                // twice in memory.
+                let chunks = futures_util::stream::unfold((bytes, 0usize), move |(bytes, offset)| {
+                    let sent = Arc::clone(&sent);
+                    async move {
+                        if offset >= bytes.len() {
+                            return None;
+                        }
+                        let end = (offset + UPLOAD_CHUNK).min(bytes.len());
+                        let chunk = bytes[offset..end].to_vec();
+                        sent.fetch_add(chunk.len() as u64, std::sync::atomic::Ordering::Relaxed);
+                        Some((Ok::<_, std::io::Error>(chunk), (bytes, end)))
+                    }
+                });
+                reqwest::multipart::Part::stream_with_length(reqwest::Body::wrap_stream(chunks), total)
+            }
+        }
+        .file_name(file_name.to_string());
         let form = reqwest::multipart::Form::new()
             .text("channel_id", channel_id.to_string())
             .part("files", part);
@@ -2316,13 +2353,43 @@ mod tests {
 
         let client = MattermostClient::new(server.uri()).with_token("abc123");
         let file = client
-            .upload_file("c1", "cat.png", vec![1, 2, 3])
+            .upload_file("c1", "cat.png", vec![1, 2, 3], None)
             .await
             .expect("upload should succeed");
 
         assert_eq!(file.id, "f1");
         assert_eq!(file.name, "cat.png");
         assert_eq!(file.size, 42);
+    }
+
+    #[tokio::test]
+    async fn upload_with_progress_sends_the_whole_file_and_counts_every_byte() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/api/v4/files"))
+            .respond_with(ResponseTemplate::new(201).set_body_json(serde_json::json!({
+                "file_infos": [{ "id": "f1", "name": "big.bin", "size": 1 }],
+                "client_ids": []
+            })))
+            .mount(&server)
+            .await;
+
+        // Several chunks and a partial last one, with a pattern that would
+        // show a chunk sent twice or out of order.
+        let bytes: Vec<u8> = (0..(UPLOAD_CHUNK * 3 + 1234)).map(|i| (i % 251) as u8).collect();
+        let sent = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let client = MattermostClient::new(server.uri()).with_token("abc123");
+        client
+            .upload_file("c1", "big.bin", bytes.clone(), Some(Arc::clone(&sent)))
+            .await
+            .expect("upload should succeed");
+
+        assert_eq!(sent.load(std::sync::atomic::Ordering::Relaxed), bytes.len() as u64);
+        let requests = server.received_requests().await.expect("requests recorded");
+        let body = &requests[0].body;
+        assert!(body.windows(bytes.len()).any(|w| w == bytes.as_slice()), "the file must arrive whole and in order");
+        let length: usize = requests[0].headers.get("content-length").expect("a known length").to_str().unwrap().parse().unwrap();
+        assert_eq!(length, body.len());
     }
 
     #[tokio::test]

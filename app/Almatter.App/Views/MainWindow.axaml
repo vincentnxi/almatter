@@ -1642,18 +1642,27 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="models:PendingAttachmentItem">
-                                <Border Background="{DynamicResource BgPanelBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,4" Margin="0,0,6,6">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <TextBlock Text="{Binding FileName}" FontSize="11.5" VerticalAlignment="Center" />
-                                        <Button Classes="row-button" Width="16" Height="16"
-                                                Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).RemovePendingAttachmentCommand}"
-                                                CommandParameter="{Binding}">
-                                            <Canvas Width="10" Height="10">
-                                                <Line StartPoint="0.5,0.5" EndPoint="9.5,9.5" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
-                                                <Line StartPoint="9.5,0.5" EndPoint="0.5,9.5" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
-                                            </Canvas>
-                                        </Button>
-                                    </StackPanel>
+                                <!-- While the file uploads: its percentage, and a bar along the
+                                     chip's bottom edge, clipped to its rounded corners. -->
+                                <Border Background="{DynamicResource BgPanelBrush}" CornerRadius="{DynamicResource RowRadiusValue}" ClipToBounds="True" Margin="0,0,6,6">
+                                    <Grid>
+                                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,4">
+                                            <TextBlock Text="{Binding FileName}" FontSize="11.5" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding ProgressText}" IsVisible="{Binding IsUploading}" FontSize="11" MinWidth="30" TextAlignment="Right"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                            <Button Classes="row-button" Width="16" Height="16"
+                                                    Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).RemovePendingAttachmentCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <Canvas Width="10" Height="10">
+                                                    <Line StartPoint="0.5,0.5" EndPoint="9.5,9.5" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
+                                                    <Line StartPoint="9.5,0.5" EndPoint="0.5,9.5" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
+                                                </Canvas>
+                                            </Button>
+                                        </StackPanel>
+                                        <ProgressBar IsVisible="{Binding IsUploading}" Minimum="0" Maximum="1" Value="{Binding Progress}"
+                                                     VerticalAlignment="Bottom" Height="2" MinHeight="0" MinWidth="0" CornerRadius="0"
+                                                     Background="Transparent" Foreground="{DynamicResource AccentBrush}" />
+                                    </Grid>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -2071,18 +2080,27 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="models:PendingAttachmentItem">
-                                    <Border Background="{DynamicResource BgPanelBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,4" Margin="0,0,6,6">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <TextBlock Text="{Binding FileName}" FontSize="11.5" VerticalAlignment="Center" />
-                                            <Button Classes="row-button" Width="16" Height="16"
-                                                    Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).RemoveThreadPendingAttachmentCommand}"
-                                                    CommandParameter="{Binding}">
-                                                <Canvas Width="10" Height="10">
-                                                    <Line StartPoint="0.5,0.5" EndPoint="9.5,9.5" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
-                                                    <Line StartPoint="9.5,0.5" EndPoint="0.5,9.5" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
-                                                </Canvas>
-                                            </Button>
-                                        </StackPanel>
+                                    <!-- While the file uploads: its percentage, and a bar along the
+                                         chip's bottom edge, clipped to its rounded corners. -->
+                                    <Border Background="{DynamicResource BgPanelBrush}" CornerRadius="{DynamicResource RowRadiusValue}" ClipToBounds="True" Margin="0,0,6,6">
+                                        <Grid>
+                                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,4">
+                                                <TextBlock Text="{Binding FileName}" FontSize="11.5" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding ProgressText}" IsVisible="{Binding IsUploading}" FontSize="11" MinWidth="30" TextAlignment="Right"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                                <Button Classes="row-button" Width="16" Height="16"
+                                                        Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).RemoveThreadPendingAttachmentCommand}"
+                                                        CommandParameter="{Binding}">
+                                                    <Canvas Width="10" Height="10">
+                                                        <Line StartPoint="0.5,0.5" EndPoint="9.5,9.5" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
+                                                        <Line StartPoint="9.5,0.5" EndPoint="0.5,9.5" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
+                                                    </Canvas>
+                                                </Button>
+                                            </StackPanel>
+                                            <ProgressBar IsVisible="{Binding IsUploading}" Minimum="0" Maximum="1" Value="{Binding Progress}"
+                                                         VerticalAlignment="Bottom" Height="2" MinHeight="0" MinWidth="0" CornerRadius="0"
+                                                         Background="Transparent" Foreground="{DynamicResource AccentBrush}" />
+                                        </Grid>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
