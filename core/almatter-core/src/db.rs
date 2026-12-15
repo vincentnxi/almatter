@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use rusqlite::{params, Connection, OptionalExtension};
@@ -144,19 +144,6 @@ impl Database {
         Ok(another_account)
     }
 
-    /// The cache file used by the app: `cache.sqlite3` in `app_data_dir`,
-    /// falling back to a relative path if the platform data dir can't be resolved.
-    pub fn open_default() -> rusqlite::Result<Self> {
-        if let Some(error) = &data_dir().1 {
-            log("cache", &format!("could not move the data folder, staying in the old one: {error}"));
-        }
-        let path = default_db_path();
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        Self::open_or_replace(&path)
-    }
-
     /// Opens the cache at `path`, starting a fresh one if the file there is
     /// damaged — a power cut mid-write, a full disk, a sector gone bad.
     /// Without this, every request failed on "failed to open the local cache
@@ -169,7 +156,7 @@ impl Database {
     /// Only SQLite's own verdict on the file counts: a file merely locked by
     /// another program is left alone, since replacing a healthy cache would
     /// lose the unsent messages for nothing.
-    fn open_or_replace(path: &Path) -> rusqlite::Result<Self> {
+    pub(crate) fn open_or_replace(path: &Path) -> rusqlite::Result<Self> {
         forget_old_damaged(path, std::time::SystemTime::now());
         match Self::open(&path.to_string_lossy()) {
             Err(error) if is_damaged_file(&error) => {
@@ -1726,20 +1713,13 @@ const ACCOUNT_TABLES: &[&str] = &[
     "channel_history",
 ];
 
-/// The folders of files fetched for an account: attachments and their
-/// previews, avatars, custom emoji, link-preview pictures. Emptied along with
-/// the database when another account signs in.
-pub fn account_file_dirs() -> [PathBuf; 5] {
-    [downloads_dir(), file_preview_image_dir(), avatar_image_dir(), emoji_image_dir(), link_preview_image_dir()]
-}
-
 fn app_data_dir() -> PathBuf {
     data_dir().0.clone()
 }
 
 /// SQLite saying the file is not a database it can read — as opposed to one it
 /// cannot reach right now (locked, busy, no permission).
-fn is_damaged_file(error: &rusqlite::Error) -> bool {
+pub(crate) fn is_damaged_file(error: &rusqlite::Error) -> bool {
     matches!(
         error,
         rusqlite::Error::SqliteFailure(failure, _)
@@ -1747,46 +1727,23 @@ fn is_damaged_file(error: &rusqlite::Error) -> bool {
     )
 }
 
-/// Set when SQLite reports the cache file damaged during a session, read by
-/// `recover_if_damaged`. One flag for the process: the app has one cache.
-static DAMAGE_SEEN: AtomicBool = AtomicBool::new(false);
-
-/// How many times the cache was replaced during this session. The UI
-/// compares it from one poll to the next: a change means the cache is empty
-/// again and everything on screen must be fetched anew.
-static CACHE_RESETS: AtomicU64 = AtomicU64::new(0);
-
-pub fn cache_resets() -> u64 {
-    CACHE_RESETS.load(Ordering::SeqCst)
-}
-
-/// Takes note of a failed cache call. Only SQLite's verdict that the file
-/// itself is damaged counts; anything else (a busy file, a full disk, a
-/// query error) is left to the caller, as before.
-pub fn note_error(error: &rusqlite::Error) {
-    if is_damaged_file(error) {
-        DAMAGE_SEEN.store(true, Ordering::SeqCst);
-    }
-}
-
-/// Replaces the cache file if a call found it damaged since the last time,
-/// and returns whether it did. Damage found at startup was already handled
-/// by `open_or_replace`; this is the same for damage that shows up later —
-/// a page of the file gone bad under a running app. Without it every call
-/// touching that page kept failing until the app was restarted: channels or
-/// messages missing, and nothing said why.
+/// Replaces a cache file found damaged during the session, and returns
+/// whether it did — see `Account::recover_if_damaged`, which decides when.
+/// Damage found at startup was already handled by `open_or_replace`; this is
+/// the same for damage that shows up later — a page of the file gone bad
+/// under a running app. Without it every call touching that page kept
+/// failing until the app was restarted: channels or messages missing, and
+/// nothing said why.
 ///
 /// Same steps as at startup: what only this machine knows (unsent messages,
 /// whose cache it is) is read out, the damaged file is set aside, a new one
 /// takes its place and gets them back. Everything else is fetched again from
-/// the server, which `cache_resets` tells the UI to do. If no new file can be
-/// created, the rest of the session runs on a cache in memory.
+/// the server, which the account's `cache_resets` tells the UI to do. If no
+/// new file can be created, the rest of the session runs on a cache in
+/// memory.
 ///
 /// Takes the lock: must not be called while holding it.
-pub fn recover_if_damaged(db: &Mutex<Database>) -> bool {
-    if !DAMAGE_SEEN.load(Ordering::SeqCst) {
-        return false;
-    }
+pub(crate) fn replace_damaged(db: &Mutex<Database>) -> bool {
     let mut cache = lock(db);
     let Some(path) = cache.path.clone() else {
         // An in-memory cache has no file to replace.
@@ -1810,10 +1767,6 @@ pub fn recover_if_damaged(db: &Mutex<Database>) -> bool {
         Err(e) => log("cache", &format!("could not create a new cache file ({e}); keeping this session's cache in memory")),
     }
     cache.restore(&salvage);
-    // Errors noted against the old file while this was waiting for the lock
-    // say nothing about the new one.
-    DAMAGE_SEEN.store(false, Ordering::SeqCst);
-    CACHE_RESETS.fetch_add(1, Ordering::SeqCst);
     true
 }
 
@@ -1946,7 +1899,7 @@ fn data_dir() -> &'static (PathBuf, Option<std::io::Error>) {
 /// reached through it, whatever its own permissions. Windows needs nothing
 /// here: a folder under the user's AppData already admits only that user,
 /// SYSTEM and the administrators. Best effort, like `log`.
-fn make_private(dir: &Path) {
+pub(crate) fn make_private(dir: &Path) {
     if dir == Path::new(".") {
         return;
     }
@@ -2102,51 +2055,75 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-fn default_db_path() -> PathBuf {
-    app_data_dir().join("cache.sqlite3")
+/// Where every saved server keeps its data: one folder per account id, each
+/// holding that account's cache database and folders of fetched files — see
+/// `crate::account`.
+pub(crate) fn accounts_dir() -> PathBuf {
+    if let Some(error) = &data_dir().1 {
+        static LOGGED: std::sync::Once = std::sync::Once::new();
+        LOGGED.call_once(|| log("cache", &format!("could not move the data folder, staying in the old one: {error}")));
+    }
+    let dir = app_data_dir().join("accounts");
+    make_private(&dir);
+    dir
 }
 
-/// Where cached custom-emoji images live, one file per emoji id — disk
-/// rather than the SQLite cache, since the FFI boundary is JSON and images
-/// are much cheaper to hand over as a file path than as base64.
-pub fn emoji_image_dir() -> PathBuf {
-    app_data_dir().join("emoji")
+/// What a single account left directly in the data folder, from before
+/// several servers could be saved: the cache database (with its write-ahead
+/// log) and the folders of files fetched with it.
+const SINGLE_ACCOUNT_ITEMS: &[&str] = &[
+    "cache.sqlite3",
+    "cache.sqlite3-wal",
+    "cache.sqlite3-shm",
+    "cache.sqlite3.damaged",
+    "files",
+    "file-previews",
+    "avatars",
+    "emoji",
+    "link-previews",
+];
+
+/// Moves what a single account left in the data folder into `account_dir`,
+/// the first account opened after updating — which is the account the app
+/// carried over from that time, since it opens it before any other. Nothing
+/// is fetched again, and the messages written but not sent yet are still
+/// there to be sent. Only when `account_dir` does not exist yet and no other
+/// account has a folder, so it happens once. `claim_for_account` still
+/// empties the cache at sign-in if it turns out to be another user's.
+/// Best effort: whatever cannot be moved stays where it is and the account
+/// starts from an empty cache.
+pub(crate) fn adopt_single_account_data(account_dir: &Path) {
+    adopt_single_account_data_from(&app_data_dir(), account_dir);
 }
 
-/// Where downloaded message attachments live, one subfolder per file id
-/// (so the original filename — extension included, which matters for the
-/// OS to know how to open it — can be kept as-is without name collisions
-/// between different attachments that happen to share a filename).
-pub fn downloads_dir() -> PathBuf {
-    app_data_dir().join("files")
-}
-
-/// Where cached user avatar images live, one file per user id — same
-/// reasoning as `emoji_image_dir`. Cached forever once fetched, same as
-/// custom emoji images: good enough for a personal client, at the cost of
-/// not picking up someone changing their avatar mid-session.
-pub fn avatar_image_dir() -> PathBuf {
-    app_data_dir().join("avatars")
-}
-
-/// Where cached link-preview images live, one file per (hashed) source
-/// URL — same reasoning as `avatar_image_dir`, except the "id" here is an
-/// arbitrary external URL rather than a Mattermost id, so it's hashed to a
-/// filesystem-safe filename first (see dispatch.rs's `hash_url`).
-pub fn link_preview_image_dir() -> PathBuf {
-    app_data_dir().join("link-previews")
-}
-
-/// Where cached attachment thumbnails live, one file per file id — the
-/// server's own preview picture of an attached image, not the attachment
-/// itself (that's `downloads_dir`, and only fetched on a click).
-pub fn file_preview_image_dir() -> PathBuf {
-    app_data_dir().join("file-previews")
+fn adopt_single_account_data_from(data_dir: &Path, account_dir: &Path) {
+    if account_dir.exists() || !data_dir.join("cache.sqlite3").exists() {
+        return;
+    }
+    let other_accounts = account_dir
+        .parent()
+        .and_then(|accounts| std::fs::read_dir(accounts).ok())
+        .is_some_and(|mut entries| entries.any(|e| e.is_ok_and(|e| e.path().is_dir())));
+    if other_accounts {
+        return;
+    }
+    if std::fs::create_dir_all(account_dir).is_err() {
+        return;
+    }
+    for item in SINGLE_ACCOUNT_ITEMS {
+        let from = data_dir.join(item);
+        if from.exists() {
+            if let Err(e) = std::fs::rename(&from, account_dir.join(item)) {
+                log("cache", &format!("could not move {item} into the first server's folder: {e}"));
+            }
+        }
+    }
+    log("cache", "moved the cache into the first server's folder");
 }
 
 /// Where a newer Almatter installer waits, once downloaded and checked, for
 /// the user to say "restart to update" — see `crate::updates`. Not one of
-/// `account_file_dirs`: it belongs to the app, not to whoever is signed in.
+/// the account folders: it belongs to the app, not to whoever is signed in.
 pub fn update_download_dir() -> PathBuf {
     app_data_dir().join("updates")
 }
@@ -2198,6 +2175,33 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// The cache a single account left in the data folder, before several
+    /// servers could be saved, goes to the first account opened — once, and
+    /// never to a second one.
+    #[test]
+    fn the_single_account_cache_moves_into_the_first_account_only() {
+        let data = empty_test_dir("adopt");
+        std::fs::write(data.join("cache.sqlite3"), b"old cache").unwrap();
+        std::fs::create_dir_all(data.join("avatars")).unwrap();
+        std::fs::write(data.join("avatars").join("u1"), b"face").unwrap();
+        std::fs::create_dir_all(data.join("updates")).unwrap();
+        let accounts = data.join("accounts");
+
+        adopt_single_account_data_from(&data, &accounts.join("first"));
+        assert_eq!(std::fs::read(accounts.join("first").join("cache.sqlite3")).unwrap(), b"old cache");
+        assert!(accounts.join("first").join("avatars").join("u1").exists());
+        assert!(!data.join("cache.sqlite3").exists() && !data.join("avatars").exists());
+        assert!(data.join("updates").exists(), "the app's own folders stay where they are");
+
+        // Another account's cache left behind somehow: a second account must
+        // not take it.
+        std::fs::write(data.join("cache.sqlite3"), b"stray").unwrap();
+        adopt_single_account_data_from(&data, &accounts.join("second"));
+        assert!(!accounts.join("second").exists());
+        assert!(data.join("cache.sqlite3").exists());
+        let _ = std::fs::remove_dir_all(&data);
     }
 
     #[test]
@@ -2263,8 +2267,9 @@ mod tests {
     fn a_cache_damaged_during_a_session_is_replaced_and_keeps_unsent_messages() {
         let dir = empty_test_dir("damaged-mid-session");
         let path = dir.join("cache.sqlite3");
-        let db: &'static Mutex<Database> =
-            Box::leak(Box::new(Mutex::new(Database::open(&path.to_string_lossy()).unwrap())));
+        let account: &'static crate::account::Account =
+            Box::leak(Box::new(crate::account::Account::with_database(Database::open(&path.to_string_lossy()).unwrap())));
+        let db = &account.db;
         {
             let cache = lock(db);
             cache.claim_for_account("https://chat.example.com|u1").unwrap();
@@ -2272,16 +2277,16 @@ mod tests {
             crate::sync::SyncEngine::new(&cache).enqueue_outbox_message("l1", "c1", Some("r1"), "pas encore parti", 1000).unwrap();
         }
 
-        assert!(!recover_if_damaged(db), "nothing noted, nothing replaced");
+        assert!(!account.recover_if_damaged(), "nothing noted, nothing replaced");
         // Any other failure (a busy file, a full disk) is not damage.
-        note_error(&rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_BUSY), None));
-        assert!(!recover_if_damaged(db));
+        account.note_error(&rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_BUSY), None));
+        assert!(!account.recover_if_damaged());
         assert_eq!(lock(db).cached_teams().unwrap().len(), 1, "a healthy cache stays as it is");
 
-        let resets_before = cache_resets();
-        note_error(&rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CORRUPT), None));
-        assert!(recover_if_damaged(db));
-        assert!(cache_resets() > resets_before, "the UI must learn that the cache is empty again");
+        let resets_before = account.cache_resets();
+        account.note_error(&rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CORRUPT), None));
+        assert!(account.recover_if_damaged());
+        assert!(account.cache_resets() > resets_before, "the UI must learn that the cache is empty again");
 
         let cache = lock(db);
         assert!(cache.cached_teams().unwrap().is_empty(), "a new, empty cache");
@@ -2291,7 +2296,7 @@ mod tests {
         assert!(!cache.claim_for_account("https://chat.example.com|u1").unwrap(), "still this account's cache: nothing emptied");
         assert!(dir.join("cache.sqlite3.damaged").exists(), "the damaged file is kept aside");
         drop(cache);
-        assert!(!recover_if_damaged(db), "replaced once, not on every call after");
+        assert!(!account.recover_if_damaged(), "replaced once, not on every call after");
     }
 
     /// Unsent messages are read out of a damaged file at startup too, when

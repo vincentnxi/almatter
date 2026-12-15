@@ -29,10 +29,9 @@
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
 use std::panic::AssertUnwindSafe;
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
 
 use tokio::runtime::Runtime;
-use almatter_core::db::Database;
 
 /// The worker threads Tokio runs futures on.
 ///
@@ -56,18 +55,6 @@ fn runtime() -> &'static Runtime {
             .build()
             .expect("failed to start the Tokio runtime")
     })
-}
-
-/// The one long-lived cache database for the running app, opened lazily on
-/// first use at the platform's default data location. Left uninitialized on
-/// failure (rather than poisoned), so a later call can retry.
-fn db() -> Result<&'static Mutex<Database>, String> {
-    static DB: OnceLock<Mutex<Database>> = OnceLock::new();
-    if let Some(db) = DB.get() {
-        return Ok(db);
-    }
-    let opened = Database::open_default().map_err(|e| format!("failed to open the local cache database: {e}"))?;
-    Ok(DB.get_or_init(|| Mutex::new(opened)))
 }
 
 fn to_c_string(s: String) -> *mut c_char {
@@ -145,8 +132,7 @@ pub unsafe extern "C" fn almatter_core_call(request_json: *const c_char) -> *mut
     };
 
     let outcome = std::panic::catch_unwind(AssertUnwindSafe(|| -> Result<String, String> {
-        let db = db()?;
-        Ok(runtime().block_on(almatter_core::dispatch::dispatch(&request, db)))
+        Ok(runtime().block_on(almatter_core::dispatch::dispatch(&request)))
     }));
 
     let response = match outcome {

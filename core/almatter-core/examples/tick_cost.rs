@@ -1,17 +1,16 @@
 //! Measurement tool: times the cheap core calls the UI poll makes on every tick,
 //! to decide how fast that loop can reasonably run. Read-only in practice
 //! (the mention queue is empty on an idle cache).
-use std::sync::Mutex;
 use std::time::Instant;
 
 use almatter_core::db::Database;
-use almatter_core::dispatch::dispatch;
+use almatter_core::account::Account;
+use almatter_core::dispatch::dispatch_for;
 
 #[tokio::main]
 async fn main() {
     let path = std::env::args().nth(1).expect("usage: tick_cost <db path>");
-    let db: &'static Mutex<Database> =
-        Box::leak(Box::new(Mutex::new(Database::open(&path).expect("open cache"))));
+    let account: &'static Account = Box::leak(Box::new(Account::with_database(Database::open(&path).expect("open cache"))));
     let channel: String = {
         let c = rusqlite::Connection::open(&path).unwrap();
         c.query_row(
@@ -38,10 +37,10 @@ async fn main() {
     const RUNS: u32 = 200;
     let mut total = 0.0;
     for (label, request) in &calls {
-        let _ = dispatch(request, db).await; // warm up
+        let _ = dispatch_for(request, account).await; // warm up
         let start = Instant::now();
         for _ in 0..RUNS {
-            std::hint::black_box(dispatch(request, db).await);
+            std::hint::black_box(dispatch_for(request, account).await);
         }
         let ms = start.elapsed().as_secs_f64() * 1000.0 / RUNS as f64;
         total += ms;

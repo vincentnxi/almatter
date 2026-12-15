@@ -3,6 +3,7 @@
 //! that necessarily needs it lives in the separate `almatter-ffi` crate.
 #![forbid(unsafe_code)]
 
+pub mod account;
 pub mod api;
 pub mod db;
 pub mod dispatch;

@@ -4,18 +4,16 @@
 //! unit-testable with plain strings — rather than a new `extern "C"`
 //! function in `almatter-ffi`.
 //!
-//! Takes the cache database as a parameter rather than reaching for a
-//! process-global one, so it stays testable with a throwaway in-memory
-//! database — the caller (almatter-ffi, for the real app) owns the one
-//! long-lived instance.
-
-use std::collections::HashMap;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+//! Each request names the account (saved server) it is for, and runs against
+//! that account's cache and live connection — see `crate::account`.
+//! `dispatch_for` takes the account directly, so tests use a throwaway
+//! in-memory one.
 
 use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::api::{fetch_external_bytes, upload_progress, ApiError, MattermostClient};
+use crate::account::Account;
 use crate::db::Database;
 use crate::sync::SyncEngine;
 
@@ -491,13 +489,36 @@ const CHANNEL_HISTORY_LIMIT: i64 = 1_000;
 /// machine's: ten minutes covers both with room to spare.
 const OUTBOX_LOOKBACK_MS: i64 = 10 * 60 * 1000;
 
-pub async fn dispatch(request_json: &str, db: &'static Mutex<Database>) -> String {
-    let response = handle(request_json, db).await;
+/// Runs one request from the app. Every request names the account (the
+/// saved server) it is for in an `account` field, next to its `command`;
+/// one that names none — the update check, before anyone has signed in —
+/// runs against a scratch account with an empty in-memory cache.
+pub async fn dispatch(request_json: &str) -> String {
+    #[derive(Deserialize)]
+    struct Envelope {
+        #[serde(default)]
+        account: Option<String>,
+    }
+    let account = match serde_json::from_str::<Envelope>(request_json) {
+        Ok(Envelope { account: Some(id) }) => crate::account::get(&id),
+        Ok(Envelope { account: None }) => crate::account::scratch(),
+        Err(e) => Err(format!("invalid request: {e}")),
+    };
+    match account {
+        Ok(account) => dispatch_for(request_json, account).await,
+        Err(e) => json!({ "ok": false, "error": e }).to_string(),
+    }
+}
+
+/// `dispatch`, for an account already found.
+pub async fn dispatch_for(request_json: &str, account: &'static Account) -> String {
+    let response = handle(request_json, account).await;
     serde_json::to_string(&response)
         .unwrap_or_else(|_| r#"{"ok":false,"error":"internal serialization error"}"#.to_string())
 }
 
-async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
+async fn handle(request_json: &str, account: &'static Account) -> Value {
+    let db = &account.db;
     let request: Request = match serde_json::from_str(request_json) {
         Ok(r) => r,
         Err(e) => return json!({ "ok": false, "error": format!("invalid request: {e}") }),
@@ -506,8 +527,8 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
     let result: Result<Value, String> = match request {
         Request::Login { base_url, login_id, password } => match MattermostClient::login(&base_url, &login_id, &password).await {
             Ok((token, user)) => {
-                claim_cache_for(db, &base_url, &user.id).await;
-                cache_write(db, |cache| cache.upsert_user(&user));
+                claim_cache_for(account, &base_url, &user.id).await;
+                cache_write(account, |cache| cache.upsert_user(&user));
                 Ok(json!({ "token": token, "user": user }))
             }
             Err(e) => Err(e.to_string()),
@@ -517,13 +538,13 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
             .logout()
             .await
             .map(|()| json!({}))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetTeams { base_url, token } => MattermostClient::new(base_url)
             .with_token(token)
             .get_teams()
             .await
             .map(|teams| {
-                cache_write(db, |cache| {
+                cache_write(account, |cache| {
                     for team in &teams {
                         cache.upsert_team(team)?;
                     }
@@ -531,38 +552,38 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                 });
                 json!({ "teams": teams })
             })
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetChannels { base_url, token, team_id } => {
             let client = MattermostClient::new(base_url).with_token(token);
-            refresh_team_channels(&client, db, &team_id)
+            refresh_team_channels(&client, account, &team_id)
                 .await
                 .map(|channels| json!({ "channels": channels }))
-                .map_err(error_text)
+                .map_err(|e| error_text(account, e))
         }
         Request::GetPosts { base_url, token, channel_id } => {
             let client = MattermostClient::new(base_url).with_token(token);
-            fetch_channel_posts(&client, db, &channel_id)
+            fetch_channel_posts(&client, account, &channel_id)
                 .await
                 .map(|posts| json!({ "posts": posts }))
-                .map_err(error_text)
+                .map_err(|e| error_text(account, e))
         }
         Request::GetOlderPosts { base_url, token, channel_id } => {
             let client = MattermostClient::new(base_url).with_token(token);
-            fetch_older_posts(&client, db, &channel_id)
+            fetch_older_posts(&client, account, &channel_id)
                 .await
                 .map(|(posts, at_start)| json!({ "posts": posts, "at_start": at_start }))
-                .map_err(error_text)
+                .map_err(|e| error_text(account, e))
         }
         Request::GetHistoryComplete { channel_id } => crate::db::lock(db)
             .history_from(&channel_id)
             .map(|from| json!({ "complete": from == Some(0) }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetUsers { base_url, token, user_ids } => MattermostClient::new(base_url)
             .with_token(token)
             .get_users_by_ids(&user_ids)
             .await
             .map(|users| {
-                cache_write(db, |cache| {
+                cache_write(account, |cache| {
                     for user in &users {
                         cache.upsert_user(user)?;
                     }
@@ -570,29 +591,29 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                 });
                 json!({ "users": users })
             })
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetCachedTeams => crate::db::lock(db)
             .cached_teams()
             .map(|teams| json!({ "teams": teams }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetCachedChannels { team_id } => crate::db::lock(db)
             .cached_channels_for_team(&team_id)
             .map(|channels| json!({ "channels": channels }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetCachedPosts { channel_id } => crate::db::lock(db)
             .cached_posts_for_channel(&channel_id)
             .map(|posts| json!({ "posts": posts }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetCachedUsers { user_ids } => crate::db::lock(db)
             .cached_users(&user_ids)
             .map(|users| json!({ "users": users }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::StartWebSocket { base_url, token, user_id } => {
-            crate::ws::start(base_url, token, user_id, db);
+            crate::ws::start(base_url, token, user_id, account);
             Ok(json!({}))
         }
         Request::StopWebSocket => {
-            crate::ws::stop();
+            crate::ws::stop(account);
             Ok(json!({}))
         }
         Request::GetThread { base_url, token, root_id } => MattermostClient::new(base_url)
@@ -600,7 +621,7 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
             .get_thread(&root_id)
             .await
             .map(|posts| {
-                cache_write(db, |cache| {
+                cache_write(account, |cache| {
                     for post in &posts {
                         cache.upsert_island_post(post)?;
                     }
@@ -608,32 +629,32 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                 });
                 json!({ "posts": posts })
             })
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetCachedThread { root_id } => crate::db::lock(db)
             .cached_thread_posts(&root_id)
             .map(|posts| json!({ "posts": posts }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetStatuses { base_url, token, user_ids } => MattermostClient::new(base_url)
             .with_token(token)
             .get_statuses_by_ids(&user_ids)
             .await
             .map(|statuses| json!({ "statuses": statuses }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::SetStatus { base_url, token, user_id, status } => MattermostClient::new(base_url)
             .with_token(token)
             .set_status(&user_id, &status)
             .await
             .map(|()| json!({}))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetMyProfile { base_url, token } => MattermostClient::new(base_url)
             .with_token(token)
             .get_my_profile()
             .await
             .map(|profile| {
-                cache_write(db, |cache| cache.upsert_user(&profile.user));
+                cache_write(account, |cache| cache.upsert_user(&profile.user));
                 json!({ "profile": profile })
             })
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::UpdateMyProfile { base_url, token, user_id, first_name, last_name, nickname } => {
             let check = |field: &str, value: Option<String>| -> Result<Option<String>, String> {
                 value.map(|v| crate::api::checked_profile_name(field, &v)).transpose()
@@ -644,24 +665,24 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                     .patch_my_names(&user_id, first_name.as_deref(), last_name.as_deref(), nickname.as_deref())
                     .await
                     .map(|user| {
-                        cache_write(db, |cache| cache.upsert_user(&user));
+                        cache_write(account, |cache| cache.upsert_user(&user));
                         json!({ "user": user })
                     })
-                    .map_err(error_text),
+                    .map_err(|e| error_text(account, e)),
                 (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => Err(e),
             }
         }
         Request::AddReaction { base_url, token, user_id, post_id, emoji_name } => {
             let client = MattermostClient::new(base_url).with_token(token);
             match client.add_reaction(&user_id, &post_id, &emoji_name).await {
-                Ok(()) => refetch_post_into_cache(&client, db, &post_id).await,
+                Ok(()) => refetch_post_into_cache(&client, account, &post_id).await,
                 Err(e) => Err(e.to_string()),
             }
         }
         Request::RemoveReaction { base_url, token, user_id, post_id, emoji_name } => {
             let client = MattermostClient::new(base_url).with_token(token);
             match client.remove_reaction(&user_id, &post_id, &emoji_name).await {
-                Ok(()) => refetch_post_into_cache(&client, db, &post_id).await,
+                Ok(()) => refetch_post_into_cache(&client, account, &post_id).await,
                 Err(e) => Err(e.to_string()),
             }
         }
@@ -670,7 +691,7 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
             .get_pinned_posts(&channel_id)
             .await
             .map(|posts| {
-                cache_write(db, |cache| {
+                cache_write(account, |cache| {
                     // Clear before writing, inside the one transaction: the
                     // answer says what is pinned, so anything no longer in it
                     // has to lose its flag by omission.
@@ -682,49 +703,49 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                 });
                 json!({ "posts": posts })
             })
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetCachedPinnedPosts { channel_id } => crate::db::lock(db)
             .cached_pinned_posts(&channel_id)
             .map(|posts| json!({ "posts": posts }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetChannelBookmarks { base_url, token, channel_id } => {
-            refresh_channel_bookmarks(&MattermostClient::new(base_url).with_token(token), db, &channel_id)
+            refresh_channel_bookmarks(&MattermostClient::new(base_url).with_token(token), account, &channel_id)
                 .await
                 .map(|bookmarks| json!({ "bookmarks": bookmarks }))
-                .map_err(error_text)
+                .map_err(|e| error_text(account, e))
         }
         Request::GetCachedChannelBookmarks { channel_id } => crate::db::lock(db)
             .cached_channel_bookmarks(&channel_id)
             .map(|bookmarks| json!({ "bookmarks": bookmarks }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::SearchChannelFiles { base_url, token, team_id, channel_id, page } => MattermostClient::new(base_url)
             .with_token(token)
             .search_channel_files(&team_id, &channel_id, page, CHANNEL_FILES_PAGE)
             .await
             .map(|(files, has_more)| json!({ "files": files, "has_more": has_more }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetCachedChannelFiles { channel_id } => crate::db::lock(db)
             .cached_channel_files(&channel_id)
             .map(|files| json!({ "files": files, "has_more": false }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetPost { base_url, token, post_id } => {
             let cached = crate::db::lock(db).cached_post(&post_id).ok().flatten();
             match cached {
                 Some(post) => Ok(json!({ "post": post })),
-                None => refetch_post_into_cache(&MattermostClient::new(base_url).with_token(token), db, &post_id).await,
+                None => refetch_post_into_cache(&MattermostClient::new(base_url).with_token(token), account, &post_id).await,
             }
         }
         Request::PinPost { base_url, token, post_id } => {
             let client = MattermostClient::new(base_url).with_token(token);
             match client.pin_post(&post_id).await {
-                Ok(()) => refetch_post_into_cache(&client, db, &post_id).await,
+                Ok(()) => refetch_post_into_cache(&client, account, &post_id).await,
                 Err(e) => Err(e.to_string()),
             }
         }
         Request::UnpinPost { base_url, token, post_id } => {
             let client = MattermostClient::new(base_url).with_token(token);
             match client.unpin_post(&post_id).await {
-                Ok(()) => refetch_post_into_cache(&client, db, &post_id).await,
+                Ok(()) => refetch_post_into_cache(&client, account, &post_id).await,
                 Err(e) => Err(e.to_string()),
             }
         }
@@ -733,7 +754,7 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
             .get_custom_emoji_list()
             .await
             .map(|emoji| {
-                cache_write(db, |cache| {
+                cache_write(account, |cache| {
                     for e in &emoji {
                         cache.upsert_custom_emoji(e)?;
                     }
@@ -741,16 +762,16 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                 });
                 json!({ "emoji": emoji })
             })
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetCachedCustomEmoji => crate::db::lock(db)
             .cached_custom_emoji()
             .map(|emoji| json!({ "emoji": emoji }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::MarkChannelViewed { base_url, token, channel_id } => {
             let client = MattermostClient::new(base_url).with_token(token);
             match client.mark_channel_viewed(&channel_id).await {
                 Ok(()) => {
-                    cache_write(db, |cache| cache.mark_channel_read(&channel_id));
+                    cache_write(account, |cache| cache.mark_channel_read(&channel_id));
                     Ok(json!({}))
                 }
                 Err(e) => Err(e.to_string()),
@@ -761,12 +782,12 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
             .get_my_channel_member(&channel_id)
             .await
             .map(|member| json!({ "last_viewed_at": member.last_viewed_at }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::SendMessage { base_url, token, channel_id, root_id, local_id, message, file_ids } => {
             let client = MattermostClient::new(base_url).with_token(token);
             match client.create_post(&channel_id, &message, root_id.as_deref(), &file_ids, &local_id).await {
                 Ok(post) => {
-                    cache_write(db, |cache| cache.upsert_post(&post));
+                    cache_write(account, |cache| cache.upsert_post(&post));
                     Ok(json!({ "queued": false, "post": post }))
                 }
                 // The server is reachable but rejected the message outright
@@ -811,7 +832,7 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                         .upload_file(&channel_id, &file_name, bytes, tracker.as_ref().map(|t| t.counter()))
                         .await
                         .map(|info| json!({ "file": info }))
-                        .map_err(error_text)
+                        .map_err(|e| error_text(account, e))
                 }
                 Err(e) => Err(e),
             }
@@ -832,16 +853,16 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                     // them back — a few seconds of reactions vanishing from
                     // the message just edited. Same rule as the live
                     // `post_edited` event in ws.rs.
-                    cache_write(db, |cache| cache.update_post_text(&post.id, &post.message, post.edit_at, post.is_pinned));
+                    cache_write(account, |cache| cache.update_post_text(&post.id, &post.message, post.edit_at, post.is_pinned));
                     json!({ "post": post })
                 })
-                .map_err(error_text)
+                .map_err(|e| error_text(account, e))
         }
         Request::DeleteMessage { base_url, token, post_id } => {
             let client = MattermostClient::new(base_url).with_token(token);
             match client.delete_post(&post_id).await {
                 Ok(()) => {
-                    cache_write(db, |cache| cache.delete_post(&post_id));
+                    cache_write(account, |cache| cache.delete_post(&post_id));
                     Ok(json!({}))
                 }
                 Err(e) => Err(e.to_string()),
@@ -852,7 +873,7 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
             SyncEngine::new(&cache)
                 .pending_messages()
                 .map(|items| json!({ "items": items }))
-                .map_err(error_text)
+                .map_err(|e| error_text(account, e))
         }
         Request::FlushOutbox { base_url, token } => {
             let pending = {
@@ -878,9 +899,9 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                         match client.find_sent_post(&item.channel_id, since, &item.local_id).await {
                             Ok(Some(raw)) => {
                                 if let Ok(post) = serde_json::from_value::<crate::models::Post>(raw) {
-                                    cache_write(db, |cache| cache.upsert_post(&post));
+                                    cache_write(account, |cache| cache.upsert_post(&post));
                                 }
-                                cache_write(db, |cache| SyncEngine::new(cache).remove_outbox_message(&item.local_id));
+                                cache_write(account, |cache| SyncEngine::new(cache).remove_outbox_message(&item.local_id));
                                 flushed += 1;
                                 continue;
                             }
@@ -897,8 +918,8 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                         }
                         match client.create_post(&item.channel_id, &item.message, item.root_id.as_deref(), &[], &item.local_id).await {
                             Ok(post) => {
-                                cache_write(db, |cache| cache.upsert_post(&post));
-                                cache_write(db, |cache| SyncEngine::new(cache).remove_outbox_message(&item.local_id));
+                                cache_write(account, |cache| cache.upsert_post(&post));
+                                cache_write(account, |cache| SyncEngine::new(cache).remove_outbox_message(&item.local_id));
                                 flushed += 1;
                             }
                             // The server permanently rejected this specific message
@@ -906,7 +927,7 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                             // drop it rather than retrying forever, but keep going:
                             // one bad message shouldn't block the rest of the queue.
                             Err(e) if e.is_permanent_rejection() => {
-                                cache_write(db, |cache| SyncEngine::new(cache).remove_outbox_message(&item.local_id));
+                                cache_write(account, |cache| SyncEngine::new(cache).remove_outbox_message(&item.local_id));
                             }
                             // Anything else (offline, an expired session, a rate
                             // limit, a transient server error) isn't this message's
@@ -931,13 +952,13 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
         Request::SearchCachedMessages { query } => crate::db::lock(db)
             .search_posts(&query, 50)
             .map(|posts| json!({ "posts": posts }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::SearchMessages { base_url, token, team_id, query } => MattermostClient::new(base_url)
             .with_token(token)
             .search_posts(&team_id, &query)
             .await
             .map(|posts| {
-                cache_write(db, |cache| {
+                cache_write(account, |cache| {
                     for post in &posts {
                         cache.upsert_island_post(post)?;
                     }
@@ -945,13 +966,13 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                 });
                 json!({ "posts": posts })
             })
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetPostsAroundMessage { base_url, token, channel_id, post_id } => MattermostClient::new(base_url)
             .with_token(token)
             .get_posts_around(&channel_id, &post_id)
             .await
             .map(|posts| {
-                cache_write(db, |cache| {
+                cache_write(account, |cache| {
                     for post in &posts {
                         cache.upsert_island_post(post)?;
                     }
@@ -959,7 +980,7 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                 });
                 json!({ "posts": posts })
             })
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         // Both queues in one answer: the UI drains them on the same tick, and
         // a second round trip per poll would buy nothing.
         Request::GetAndClearMentionEvents => {
@@ -973,20 +994,20 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                     json!({
                         "events": events,
                         "reactions": reactions,
-                        "resyncs": crate::ws::resync_count(),
-                        "statuses": crate::ws::take_status_changes(),
-                        "teams": crate::ws::take_team_updates(),
-                        "cache_resets": crate::db::cache_resets(),
+                        "resyncs": crate::ws::resync_count(account),
+                        "statuses": crate::ws::take_status_changes(account),
+                        "teams": crate::ws::take_team_updates(account),
+                        "cache_resets": account.cache_resets(),
                     })
                 })
-                .map_err(error_text)
+                .map_err(|e| error_text(account, e))
         }
         Request::SendTyping { channel_id, parent_id } => {
-            crate::ws::send_typing(&channel_id, &parent_id);
+            crate::ws::send_typing(account, &channel_id, &parent_id);
             Ok(json!({}))
         }
         Request::SendActiveStatus { is_active } => {
-            crate::ws::send_active_status(is_active);
+            crate::ws::send_active_status(account, is_active);
             Ok(json!({}))
         }
         Request::GetTypingUsers { channel_id } => {
@@ -999,21 +1020,21 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
             crate::db::lock(db)
                 .typing_users_for_channel(&channel_id, now, TYPING_TTL_MILLIS)
                 .map(|user_ids| json!({ "user_ids": user_ids }))
-                .map_err(error_text)
+                .map_err(|e| error_text(account, e))
         }
         Request::GetEmojiImage { base_url, token, emoji_id } => {
             let client = MattermostClient::new(base_url).with_token(token);
-            ensure_emoji_image_cached(&client, &emoji_id)
+            ensure_emoji_image_cached(account, &client, &emoji_id)
                 .await
                 .map(|path| json!({ "path": path }))
         }
         Request::GetUserAvatar { base_url, token, user_id } => {
             let client = MattermostClient::new(base_url).with_token(token);
-            ensure_avatar_cached(&client, &user_id)
+            ensure_avatar_cached(account, &client, &user_id)
                 .await
                 .map(|path| json!({ "path": path }))
         }
-        Request::GetLinkPreviewImage { url } => ensure_link_preview_image_cached(&url)
+        Request::GetLinkPreviewImage { url } => ensure_link_preview_image_cached(account, &url)
             .await
             .map(|path| json!({ "path": path })),
         Request::CheckForUpdate { current_version } => crate::updates::check_for_update(&current_version)
@@ -1029,13 +1050,13 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
             .map(|downloaded| json!(downloaded)),
         Request::GetFile { base_url, token, file_id, file_name } => {
             let client = MattermostClient::new(base_url).with_token(token);
-            ensure_file_cached(&client, &file_id, &file_name)
+            ensure_file_cached(account, &client, &file_id, &file_name)
                 .await
                 .map(|path| json!({ "path": path }))
         }
         Request::GetFilePreview { base_url, token, file_id } => {
             let client = MattermostClient::new(base_url).with_token(token);
-            ensure_file_preview_cached(&client, &file_id)
+            ensure_file_preview_cached(account, &client, &file_id)
                 .await
                 .map(|path| json!({ "path": path }))
         }
@@ -1044,19 +1065,19 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
             .get_favorite_channel_ids(&user_id)
             .await
             .map(|ids| {
-                cache_write(db, |cache| cache.replace_favorite_channels(&ids));
+                cache_write(account, |cache| cache.replace_favorite_channels(&ids));
                 json!({ "channel_ids": ids })
             })
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetCachedFavorites => crate::db::lock(db)
             .cached_favorite_channel_ids()
             .map(|ids| json!({ "channel_ids": ids }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::SetFavorite { base_url, token, user_id, channel_id, is_favorite } => {
             let client = MattermostClient::new(base_url).with_token(token);
             match client.set_favorite_channel(&user_id, &channel_id, is_favorite).await {
                 Ok(()) => {
-                    cache_write(db, |cache| cache.set_favorite_channel(&channel_id, is_favorite));
+                    cache_write(account, |cache| cache.set_favorite_channel(&channel_id, is_favorite));
                     Ok(json!({}))
                 }
                 Err(e) => Err(e.to_string()),
@@ -1067,20 +1088,20 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
             .get_channel_aliases(&user_id)
             .await
             .map(|aliases| {
-                cache_write(db, |cache| cache.replace_channel_aliases(&aliases));
+                cache_write(account, |cache| cache.replace_channel_aliases(&aliases));
                 json!({ "aliases": aliases_to_json(aliases) })
             })
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetCachedChannelAliases => crate::db::lock(db)
             .cached_channel_aliases()
             .map(|aliases| json!({ "aliases": aliases_to_json(aliases) }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::SetChannelAlias { base_url, token, user_id, channel_id, alias } => {
             let alias = alias.trim().to_string();
             let client = MattermostClient::new(base_url).with_token(token);
             match client.set_channel_alias(&user_id, &channel_id, &alias).await {
                 Ok(()) => {
-                    cache_write(db, |cache| cache.set_channel_alias(&channel_id, &alias));
+                    cache_write(account, |cache| cache.set_channel_alias(&channel_id, &alias));
                     Ok(json!({}))
                 }
                 Err(e) => Err(e.to_string()),
@@ -1090,7 +1111,7 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
             let client = MattermostClient::new(base_url).with_token(token);
             match client.create_direct_channel(&user_id, &other_user_id).await {
                 Ok(channel) => {
-                    cache_write(db, |cache| cache.upsert_channel(&channel));
+                    cache_write(account, |cache| cache.upsert_channel(&channel));
                     Ok(json!({ "channel": channel }))
                 }
                 Err(e) => Err(e.to_string()),
@@ -1100,7 +1121,7 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
             let client = MattermostClient::new(base_url).with_token(token);
             match client.set_channel_muted(&user_id, &channel_id, muted).await {
                 Ok(()) => {
-                    cache_write(db, |cache| cache.set_channel_muted(&channel_id, muted));
+                    cache_write(account, |cache| cache.set_channel_muted(&channel_id, muted));
                     Ok(json!({}))
                 }
                 Err(e) => Err(e.to_string()),
@@ -1111,7 +1132,7 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
             match client.get_channel_members(&channel_id).await {
                 Ok(members) => {
                     let user_ids: Vec<String> = members.into_iter().map(|m| m.user_id).collect();
-                    cache_write(db, |cache| cache.replace_channel_participants(&channel_id, &user_ids));
+                    cache_write(account, |cache| cache.replace_channel_participants(&channel_id, &user_ids));
                     Ok(json!({ "user_ids": user_ids }))
                 }
                 Err(e) => Err(e.to_string()),
@@ -1120,13 +1141,13 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
         Request::GetCachedChannelMembers { channel_id } => crate::db::lock(db)
             .cached_channel_participants(&channel_id)
             .map(|user_ids| json!({ "user_ids": user_ids }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::SearchUsers { base_url, token, channel_id, term } => MattermostClient::new(base_url)
             .with_token(token)
             .search_users(&channel_id, &term)
             .await
             .map(|users| {
-                cache_write(db, |cache| {
+                cache_write(account, |cache| {
                     for user in &users {
                         cache.upsert_user(user)?;
                     }
@@ -1134,33 +1155,33 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                 });
                 json!({ "users": users })
             })
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetPublicChannels { base_url, token, team_id } => MattermostClient::new(base_url)
             .with_token(token)
             .get_public_channels_for_team(&team_id)
             .await
             .map(|channels| json!({ "channels": channels }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::JoinChannel { base_url, token, channel_id, user_id } => MattermostClient::new(base_url)
             .with_token(token)
             .join_channel(&channel_id, &user_id)
             .await
             .map(|()| json!({ "joined": true }))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetChannelRevision { channel_id } => crate::db::lock(db)
             .channel_revision(&channel_id)
             .map(|r| revision_json(&r))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::GetThreadRevision { root_id } => crate::db::lock(db)
             .thread_revision(&root_id)
             .map(|r| revision_json(&r))
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
         Request::SearchTeamUsers { base_url, token, team_id, term } => MattermostClient::new(base_url)
             .with_token(token)
             .search_team_users(&team_id, &term)
             .await
             .map(|users| {
-                cache_write(db, |cache| {
+                cache_write(account, |cache| {
                     for user in &users {
                         cache.upsert_user(user)?;
                     }
@@ -1168,13 +1189,13 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
                 });
                 json!({ "users": users })
             })
-            .map_err(error_text),
+            .map_err(|e| error_text(account, e)),
     };
 
     // Here, after the request, with no lock held: a damaged cache found by
     // this request (or any other since the last one) is replaced at once, and
     // the UI's next poll sees `cache_resets` move and fetches everything anew.
-    crate::db::recover_if_damaged(db);
+    account.recover_if_damaged();
 
     match result {
         Ok(data) => json!({ "ok": true, "data": data }),
@@ -1185,9 +1206,9 @@ async fn handle(request_json: &str, db: &'static Mutex<Database>) -> Value {
 /// An error as the app is sent it. A cache error saying the file itself is
 /// damaged is noted on the way (see `db::recover_if_damaged`); the requests
 /// mix cache and network errors, hence the check by type.
-fn error_text<E: std::fmt::Display + 'static>(error: E) -> String {
+fn error_text<E: std::fmt::Display + 'static>(account: &Account, error: E) -> String {
     if let Some(error) = (&error as &dyn std::any::Any).downcast_ref::<rusqlite::Error>() {
-        crate::db::note_error(error);
+        account.note_error(error);
     }
     error.to_string()
 }
@@ -1219,11 +1240,11 @@ const CHANNEL_FILES_PAGE: u32 = 30;
 /// kinds of change, and one small GET is simpler to trust.
 pub(crate) async fn refresh_channel_bookmarks(
     client: &MattermostClient,
-    db: &Mutex<Database>,
+    account: &Account,
     channel_id: &str,
 ) -> Result<Vec<crate::models::ChannelBookmark>, ApiError> {
     let bookmarks = client.get_channel_bookmarks(channel_id).await?;
-    cache_write(db, |cache| cache.replace_channel_bookmarks(channel_id, &bookmarks).map(|_| ()));
+    cache_write(account, |cache| cache.replace_channel_bookmarks(channel_id, &bookmarks).map(|_| ()));
     Ok(bookmarks)
 }
 
@@ -1231,15 +1252,15 @@ pub(crate) async fn refresh_channel_bookmarks(
 /// folders of files fetched with it, when it held another account's. See
 /// `Database::claim_for_account`. On the blocking pool: emptying rebuilds the
 /// database file and deletes folders, more than an async worker should sit on.
-async fn claim_cache_for(db: &'static Mutex<Database>, base_url: &str, user_id: &str) {
-    let account = format!("{}|{user_id}", base_url.trim_end_matches('/').to_ascii_lowercase());
+async fn claim_cache_for(account: &'static Account, base_url: &str, user_id: &str) {
+    let owner = format!("{}|{user_id}", base_url.trim_end_matches('/').to_ascii_lowercase());
     let emptied = tokio::task::spawn_blocking(move || {
-        let emptied = crate::db::lock(db).claim_for_account(&account);
+        let emptied = crate::db::lock(&account.db).claim_for_account(&owner);
         if let Ok(true) = emptied {
             // Unit tests share the real app's data folder (see db::log):
             // they must never empty the user's actual caches.
             if !cfg!(test) {
-                for dir in crate::db::account_file_dirs() {
+                for dir in account.file_dirs() {
                     let _ = std::fs::remove_dir_all(dir);
                 }
             }
@@ -1262,14 +1283,6 @@ const HOLE_PAGE: u32 = 200;
 /// comparing a post's time with when the live connection came up.
 const CLOCK_MARGIN_MS: i64 = 5 * 60 * 1000;
 
-/// Channels checked for a hole (see `fetch_channel_posts`), with the
-/// `ws::connection_count()` they were checked under.
-static CHECKED_CHANNELS: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
-
-fn checked_channels() -> MutexGuard<'static, Option<HashMap<String, u64>>> {
-    CHECKED_CHANNELS.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
 /// A channel's newest messages, fetched and laid down in the cache — what
 /// opening a channel does.
 ///
@@ -1288,13 +1301,14 @@ fn checked_channels() -> MutexGuard<'static, Option<HashMap<String, u64>>> {
 /// page fails, what was fetched is kept and the next opening tries again.
 pub(crate) async fn fetch_channel_posts(
     client: &MattermostClient,
-    db: &Mutex<Database>,
+    account: &Account,
     channel_id: &str,
 ) -> Result<Vec<crate::models::Post>, ApiError> {
-    let connection = crate::ws::connection_count();
-    let live_since = crate::ws::live_since_ms();
+    let db = &account.db;
+    let connection = crate::ws::connection_count(account);
+    let live_since = crate::ws::live_since_ms(account);
     let mut posts = client.get_posts(channel_id).await?;
-    let checked = checked_channels().as_ref().and_then(|c| c.get(channel_id)) == Some(&connection);
+    let checked = account.checked_channels().get(channel_id) == Some(&connection);
 
     // The usual case costs no request: a message in this page that the
     // cache held from before messages started coming live means the page
@@ -1303,14 +1317,14 @@ pub(crate) async fn fetch_channel_posts(
     let reaches_cache = || {
         let ids: Vec<&str> = posts.iter().map(|p| p.id.as_str()).collect();
         let held = { crate::db::lock(db).holds_any_post_before(channel_id, &ids, live_since.saturating_sub(CLOCK_MARGIN_MS)) };
-        held.inspect_err(crate::db::note_error).unwrap_or(false)
+        held.inspect_err(|e| account.note_error(e)).unwrap_or(false)
     };
 
     let mut hole = Hole::NotNeeded;
     if posts.len() < crate::api::POSTS_PAGE as usize {
         hole = Hole::WholeChannel;
     } else if !checked && !reaches_cache() {
-        hole = match fill_hole(client, db, channel_id, &mut posts).await {
+        hole = match fill_hole(client, account, channel_id, &mut posts).await {
             Ok(hole) => hole,
             Err(e) => {
                 crate::db::log("cache", &format!("could not fetch the older messages of channel {channel_id}: {e}"));
@@ -1319,7 +1333,7 @@ pub(crate) async fn fetch_channel_posts(
         };
     }
 
-    cache_write(db, |cache| {
+    cache_write(account, |cache| {
         for post in &posts {
             cache.upsert_post(post)?;
         }
@@ -1374,7 +1388,7 @@ pub(crate) async fn fetch_channel_posts(
     });
 
     if !matches!(hole, Hole::NotChecked) {
-        checked_channels().get_or_insert_with(HashMap::new).insert(channel_id.to_string(), connection);
+        account.checked_channels().insert(channel_id.to_string(), connection);
     }
     Ok(posts)
 }
@@ -1391,13 +1405,14 @@ const OLDER_PAGE: u32 = 60;
 /// the channel is opened, which trims back what was read this way.
 pub(crate) async fn fetch_older_posts(
     client: &MattermostClient,
-    db: &Mutex<Database>,
+    account: &Account,
     channel_id: &str,
 ) -> Result<(Vec<crate::models::Post>, bool), String> {
+    let db = &account.db;
     let (from, oldest_id) = {
         let cache = crate::db::lock(db);
-        let from = cache.history_from(channel_id).map_err(error_text)?;
-        let oldest_id = cache.oldest_shown_post_id(channel_id).map_err(error_text)?;
+        let from = cache.history_from(channel_id).map_err(|e| error_text(account, e))?;
+        let oldest_id = cache.oldest_shown_post_id(channel_id).map_err(|e| error_text(account, e))?;
         (from, oldest_id)
     };
     if from == Some(0) {
@@ -1408,9 +1423,9 @@ pub(crate) async fn fetch_older_posts(
         return Ok((Vec::new(), false));
     };
 
-    let (older, more) = client.get_posts_before(channel_id, &oldest_id, OLDER_PAGE).await.map_err(error_text)?;
+    let (older, more) = client.get_posts_before(channel_id, &oldest_id, OLDER_PAGE).await.map_err(|e| error_text(account, e))?;
     let at_start = !more || older.is_empty();
-    if !lay_down_older_page(db, channel_id, from, &oldest_id, &older, at_start) {
+    if !lay_down_older_page(account, channel_id, from, &oldest_id, &older, at_start) {
         // The history moved while the page was out: nothing to add above it.
         return Ok((Vec::new(), false));
     }
@@ -1426,7 +1441,7 @@ pub(crate) async fn fetch_older_posts(
 /// above that hole, and taken as history it brought the forgotten stretch
 /// back with nothing to show the gap. It is kept as an island instead.
 fn lay_down_older_page(
-    db: &Mutex<Database>,
+    account: &Account,
     channel_id: &str,
     from: Option<i64>,
     oldest_id: &str,
@@ -1434,7 +1449,7 @@ fn lay_down_older_page(
     at_start: bool,
 ) -> bool {
     let mut laid_as_history = false;
-    cache_write(db, |cache| {
+    cache_write(account, |cache| {
         let unchanged = cache.history_from(channel_id)? == from
             && cache.oldest_shown_post_id(channel_id)?.as_deref() == Some(oldest_id);
         for post in older {
@@ -1489,10 +1504,11 @@ enum Hole {
 /// and the newest message the cache holds from before them.
 async fn fill_hole(
     client: &MattermostClient,
-    db: &Mutex<Database>,
+    account: &Account,
     channel_id: &str,
     posts: &mut Vec<crate::models::Post>,
 ) -> Result<Hole, ApiError> {
+    let db = &account.db;
     let mut fetched = 0usize;
     loop {
         let Some(oldest) = posts.iter().min_by_key(|p| p.create_at) else {
@@ -1505,7 +1521,7 @@ async fn fill_hole(
             // Nothing older cached: nothing for a hole to separate.
             Ok(None) => return Ok(Hole::NothingOlder),
             Err(e) => {
-                crate::db::note_error(&e);
+                account.note_error(&e);
                 return Ok(Hole::NotChecked);
             }
         };
@@ -1531,14 +1547,14 @@ async fn fill_hole(
 
 /// Best-effort cache write: a failure here (disk full, odd permissions)
 /// should never take down a successful network response.
-fn cache_write(db: &Mutex<Database>, f: impl FnOnce(&Database) -> rusqlite::Result<()>) {
-    let cache = crate::db::lock(db);
+fn cache_write(account: &Account, f: impl FnOnce(&Database) -> rusqlite::Result<()>) {
+    let cache = crate::db::lock(&account.db);
     // One transaction for the whole write instead of one implicit,
     // separately-committed transaction per statement `f` issues (e.g. one
     // per post when caching a channel's worth of messages) — see
     // Database::in_transaction.
     if let Err(e) = cache.in_transaction(|| f(&cache)) {
-        crate::db::note_error(&e);
+        account.note_error(&e);
         // Into core.log rather than stderr: a WinExe has no console, so a
         // failed cache write printed there was seen by no one.
         crate::db::log("cache", &format!("failed to update local cache: {e}"));
@@ -1556,9 +1572,10 @@ fn aliases_to_json(aliases: Vec<(String, String)>) -> serde_json::Map<String, se
 /// read on another device while the connection was down.
 pub(crate) async fn refresh_team_channels(
     client: &MattermostClient,
-    db: &Mutex<Database>,
+    account: &Account,
     team_id: &str,
 ) -> Result<Vec<crate::models::Channel>, ApiError> {
+    let db = &account.db;
     let mut channels = client.get_channels_for_team(team_id).await?;
 
     // Per-user read state comes from a separate endpoint — a failure here
@@ -1606,7 +1623,7 @@ pub(crate) async fn refresh_team_channels(
         }
     }
 
-    cache_write(db, |cache| {
+    cache_write(account, |cache| {
         for channel in &channels {
             cache.upsert_channel(channel)?;
         }
@@ -1630,11 +1647,11 @@ pub(crate) async fn refresh_team_channels(
 /// reuses `upsert_post`'s existing replace-in-full behavior for reactions.
 async fn refetch_post_into_cache(
     client: &MattermostClient,
-    db: &Mutex<Database>,
+    account: &Account,
     post_id: &str,
 ) -> Result<Value, String> {
     let post = client.get_post(post_id).await.map_err(|e| e.to_string())?;
-    cache_write(db, |cache| cache.upsert_island_post(&post));
+    cache_write(account, |cache| cache.upsert_island_post(&post));
     Ok(json!({ "post": post }))
 }
 
@@ -1652,9 +1669,9 @@ async fn refetch_post_into_cache(
 /// (like the channel's own post fetch) by hundreds of milliseconds.
 /// `spawn_blocking` moves this onto Tokio's separate, much larger blocking
 /// thread pool instead, so it can't stall the async workers.
-async fn ensure_emoji_image_cached(client: &MattermostClient, emoji_id: &str) -> Result<String, String> {
+async fn ensure_emoji_image_cached(account: &Account, client: &MattermostClient, emoji_id: &str) -> Result<String, String> {
     require_plain_id(emoji_id)?;
-    let dir = crate::db::emoji_image_dir();
+    let dir = account.emoji_image_dir();
     let path = dir.join(emoji_id);
     let already_cached = check_cached(dir.clone(), path.clone()).await?;
     if !already_cached {
@@ -1666,9 +1683,9 @@ async fn ensure_emoji_image_cached(client: &MattermostClient, emoji_id: &str) ->
 }
 
 /// Same shape as `ensure_emoji_image_cached`, for a user's profile picture.
-async fn ensure_avatar_cached(client: &MattermostClient, user_id: &str) -> Result<String, String> {
+async fn ensure_avatar_cached(account: &Account, client: &MattermostClient, user_id: &str) -> Result<String, String> {
     require_plain_id(user_id)?;
-    let dir = crate::db::avatar_image_dir();
+    let dir = account.avatar_image_dir();
     let path = dir.join(user_id);
     let already_cached = check_cached(dir.clone(), path.clone()).await?;
     if !already_cached {
@@ -1684,8 +1701,8 @@ async fn ensure_avatar_cached(client: &MattermostClient, user_id: &str) -> Resul
 /// comment) since the target is some external site, not this Mattermost
 /// server. `url` is hashed to a filesystem-safe filename since it's an
 /// arbitrary external URL rather than a Mattermost id.
-async fn ensure_link_preview_image_cached(url: &str) -> Result<String, String> {
-    let dir = crate::db::link_preview_image_dir();
+async fn ensure_link_preview_image_cached(account: &Account, url: &str) -> Result<String, String> {
+    let dir = account.link_preview_image_dir();
     let path = dir.join(hash_url(url));
     let already_cached = check_cached(dir.clone(), path.clone()).await?;
     if !already_cached {
@@ -1698,9 +1715,9 @@ async fn ensure_link_preview_image_cached(url: &str) -> Result<String, String> {
 
 /// Same shape as `ensure_avatar_cached`, for the server's preview of an
 /// attached picture.
-async fn ensure_file_preview_cached(client: &MattermostClient, file_id: &str) -> Result<String, String> {
+async fn ensure_file_preview_cached(account: &Account, client: &MattermostClient, file_id: &str) -> Result<String, String> {
     require_plain_id(file_id)?;
-    let dir = crate::db::file_preview_image_dir();
+    let dir = account.file_preview_image_dir();
     let path = dir.join(file_id);
     let already_cached = check_cached(dir.clone(), path.clone()).await?;
     if !already_cached {
@@ -1939,12 +1956,13 @@ fn is_direction_control(c: char) -> bool {
 }
 
 async fn ensure_file_cached(
+    account: &Account,
     client: &MattermostClient,
     file_id: &str,
     file_name: &str,
 ) -> Result<String, String> {
     require_plain_id(file_id)?;
-    let dir = crate::db::downloads_dir().join(file_id);
+    let dir = account.downloads_dir().join(file_id);
     let path = dir.join(sanitize_file_name(file_name, file_id));
     let already_cached = check_cached(dir, path.clone()).await?;
     if !already_cached {
@@ -1957,6 +1975,8 @@ async fn ensure_file_cached(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
+    use crate::db::Database;
 
     #[test]
     fn sanitize_file_name_strips_path_traversal() {
@@ -1999,21 +2019,22 @@ mod tests {
             .mount(&server)
             .await;
 
-        let db = test_db();
+        let account = test_db();
+        let db = &account.db;
         let login = |who: &str| format!(r#"{{"command":"login","base_url":"{}","login_id":"{who}","password":"x"}}"#, server.uri());
         let queued = || SyncEngine::new(&crate::db::lock(db)).pending_count().unwrap();
 
-        assert!(dispatch(&login("u1"), db).await.contains(r#""ok":true"#));
+        assert!(dispatch_for(&login("u1"), account).await.contains(r#""ok":true"#));
         SyncEngine::new(&crate::db::lock(db)).enqueue_outbox_message("l1", "c1", None, "de u1", 1000).unwrap();
 
-        assert!(dispatch(&login("u1"), db).await.contains(r#""ok":true"#));
+        assert!(dispatch_for(&login("u1"), account).await.contains(r#""ok":true"#));
         assert_eq!(queued(), 1, "u1 signing back in keeps what u1 queued");
 
-        assert!(dispatch(&login("u2"), db).await.contains(r#""ok":true"#));
+        assert!(dispatch_for(&login("u2"), account).await.contains(r#""ok":true"#));
         assert_eq!(queued(), 0, "u2 must never send what u1 wrote");
 
         let logout = format!(r#"{{"command":"logout","base_url":"{}","token":"token-u2"}}"#, server.uri());
-        assert!(dispatch(&logout, db).await.contains(r#""ok":true"#));
+        assert!(dispatch_for(&logout, account).await.contains(r#""ok":true"#));
     }
 
     #[test]
@@ -2031,7 +2052,7 @@ mod tests {
     /// would come back as a connection error, not this one).
     #[tokio::test]
     async fn ids_that_would_escape_the_cache_folders_are_refused() {
-        let db = test_db();
+        let account = test_db();
         let traversal = r"..\\..\\..\\..\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\x.bat";
         for (command, field) in [
             ("get_emoji_image", "emoji_id"),
@@ -2042,7 +2063,7 @@ mod tests {
             let request = format!(
                 r#"{{"command":"{command}","base_url":"http://127.0.0.1:1","token":"x","{field}":"{traversal}","file_name":"x.bat"}}"#
             );
-            let response = dispatch(&request, db).await;
+            let response = dispatch_for(&request, account).await;
             assert!(response.contains(r#""ok":false"#), "{command}: {response}");
             assert!(response.contains("not a Mattermost id"), "{command} was not refused up front: {response}");
         }
@@ -2051,24 +2072,22 @@ mod tests {
     /// Leaked on purpose: `dispatch` requires `'static` (real production
     /// callers always pass the one process-wide database), and tests are
     /// short-lived processes where leaking a small in-memory db is fine.
-    fn test_db() -> &'static Mutex<Database> {
-        Box::leak(Box::new(Mutex::new(Database::open_in_memory().expect("in-memory db should open"))))
+    fn test_db() -> &'static Account {
+        crate::account::test_account()
     }
 
     #[tokio::test]
     async fn rejects_malformed_request() {
-        let db = test_db();
-        let response = dispatch("not json", db).await;
+        let account = test_db();
+        let response = dispatch_for("not json", account).await;
         assert!(response.contains(r#""ok":false"#));
     }
 
     #[tokio::test]
     async fn rejects_unreachable_server_with_an_ok_false_response_not_a_panic() {
-        let db = test_db();
-        let response = dispatch(
-            r#"{"command":"get_teams","base_url":"http://127.0.0.1:1","token":"x"}"#,
-            db,
-        )
+        let account = test_db();
+        let response = dispatch_for(
+            r#"{"command":"get_teams","base_url":"http://127.0.0.1:1","token":"x"}"#, account)
         .await;
         assert!(response.contains(r#""ok":false"#));
     }
@@ -2079,13 +2098,13 @@ mod tests {
     /// indistinguishable from a network failure once it's an ok:false.
     #[tokio::test]
     async fn browse_and_join_commands_are_routed_not_rejected_as_unknown_variants() {
-        let db = test_db();
+        let account = test_db();
         for payload in [
             r#"{"command":"get_public_channels","base_url":"http://127.0.0.1:1","token":"x","team_id":"t1"}"#,
             r#"{"command":"join_channel","base_url":"http://127.0.0.1:1","token":"x","channel_id":"c1","user_id":"u1"}"#,
             r#"{"command":"search_team_users","base_url":"http://127.0.0.1:1","token":"x","team_id":"t1","term":""}"#,
         ] {
-            let response = dispatch(payload, db).await;
+            let response = dispatch_for(payload, account).await;
             assert!(response.contains(r#""ok":false"#), "expected a failed call, got {response}");
             assert!(
                 !response.contains("unknown variant"),
@@ -2098,17 +2117,15 @@ mod tests {
     /// shows up in the cached outbox — the whole point of the feature.
     #[tokio::test]
     async fn sending_a_message_while_offline_queues_it_instead_of_failing() {
-        let db = test_db();
-        let response = dispatch(
+        let account = test_db();
+        let response = dispatch_for(
             r#"{"command":"send_message","base_url":"http://127.0.0.1:1","token":"x",
-                "channel_id":"c1","root_id":null,"local_id":"local-1","message":"hello"}"#,
-            db,
-        )
+                "channel_id":"c1","root_id":null,"local_id":"local-1","message":"hello"}"#, account)
         .await;
         assert!(response.contains(r#""ok":true"#));
         assert!(response.contains(r#""queued":true"#));
 
-        let outbox = dispatch(r#"{"command":"get_cached_outbox"}"#, db).await;
+        let outbox = dispatch_for(r#"{"command":"get_cached_outbox"}"#, account).await;
         assert!(outbox.contains("local-1"));
         assert!(outbox.contains("hello"));
     }
@@ -2118,12 +2135,10 @@ mod tests {
         use wiremock::matchers::{method, path};
         use wiremock::{Mock, MockServer, ResponseTemplate};
 
-        let db = test_db();
-        dispatch(
+        let account = test_db();
+        dispatch_for(
             r#"{"command":"send_message","base_url":"http://127.0.0.1:1","token":"x",
-                "channel_id":"c1","root_id":null,"local_id":"local-1","message":"hello"}"#,
-            db,
-        )
+                "channel_id":"c1","root_id":null,"local_id":"local-1","message":"hello"}"#, account)
         .await;
 
         let server = MockServer::start().await;
@@ -2133,14 +2148,12 @@ mod tests {
             .mount(&server)
             .await;
 
-        let response = dispatch(
-            &format!(r#"{{"command":"flush_outbox","base_url":"{}","token":"x"}}"#, server.uri()),
-            db,
-        )
+        let response = dispatch_for(
+            &format!(r#"{{"command":"flush_outbox","base_url":"{}","token":"x"}}"#, server.uri()), account)
         .await;
         assert!(response.contains(r#""ok":true"#));
 
-        let outbox = dispatch(r#"{"command":"get_cached_outbox"}"#, db).await;
+        let outbox = dispatch_for(r#"{"command":"get_cached_outbox"}"#, account).await;
         assert!(!outbox.contains("local-1"), "a permanently-rejected message should be dropped: {outbox}");
     }
 
@@ -2149,12 +2162,10 @@ mod tests {
         use wiremock::matchers::{method, path};
         use wiremock::{Mock, MockServer, ResponseTemplate};
 
-        let db = test_db();
-        dispatch(
+        let account = test_db();
+        dispatch_for(
             r#"{"command":"send_message","base_url":"http://127.0.0.1:1","token":"x",
-                "channel_id":"c1","root_id":null,"local_id":"local-1","message":"hello"}"#,
-            db,
-        )
+                "channel_id":"c1","root_id":null,"local_id":"local-1","message":"hello"}"#, account)
         .await;
 
         let server = MockServer::start().await;
@@ -2164,14 +2175,12 @@ mod tests {
             .mount(&server)
             .await;
 
-        let response = dispatch(
-            &format!(r#"{{"command":"flush_outbox","base_url":"{}","token":"x"}}"#, server.uri()),
-            db,
-        )
+        let response = dispatch_for(
+            &format!(r#"{{"command":"flush_outbox","base_url":"{}","token":"x"}}"#, server.uri()), account)
         .await;
         assert!(response.contains(r#""ok":true"#));
 
-        let outbox = dispatch(r#"{"command":"get_cached_outbox"}"#, db).await;
+        let outbox = dispatch_for(r#"{"command":"get_cached_outbox"}"#, account).await;
         assert!(outbox.contains("local-1"), "a transient failure must not drop the queued message: {outbox}");
     }
 
@@ -2183,12 +2192,10 @@ mod tests {
         use wiremock::matchers::{method, path};
         use wiremock::{Mock, MockServer, ResponseTemplate};
 
-        let db = test_db();
-        dispatch(
+        let account = test_db();
+        dispatch_for(
             r#"{"command":"send_message","base_url":"http://127.0.0.1:1","token":"x",
-                "channel_id":"c1","root_id":null,"local_id":"local-1","message":"hello"}"#,
-            db,
-        )
+                "channel_id":"c1","root_id":null,"local_id":"local-1","message":"hello"}"#, account)
         .await;
 
         let server = MockServer::start().await;
@@ -2210,16 +2217,14 @@ mod tests {
             .mount(&server)
             .await;
 
-        let response = dispatch(
-            &format!(r#"{{"command":"flush_outbox","base_url":"{}","token":"x"}}"#, server.uri()),
-            db,
-        )
+        let response = dispatch_for(
+            &format!(r#"{{"command":"flush_outbox","base_url":"{}","token":"x"}}"#, server.uri()), account)
         .await;
         assert!(response.contains(r#""flushed":1"#), "{response}");
 
-        let outbox = dispatch(r#"{"command":"get_cached_outbox"}"#, db).await;
+        let outbox = dispatch_for(r#"{"command":"get_cached_outbox"}"#, account).await;
         assert!(!outbox.contains("local-1"), "an adopted message should leave the outbox: {outbox}");
-        let cached = dispatch(r#"{"command":"get_cached_posts","channel_id":"c1"}"#, db).await;
+        let cached = dispatch_for(r#"{"command":"get_cached_posts","channel_id":"c1"}"#, account).await;
         assert!(cached.contains(r#""id":"p1""#), "the adopted post should be cached: {cached}");
     }
 
@@ -2230,12 +2235,10 @@ mod tests {
         use wiremock::matchers::{method, path};
         use wiremock::{Mock, MockServer, ResponseTemplate};
 
-        let db = test_db();
-        dispatch(
+        let account = test_db();
+        dispatch_for(
             r#"{"command":"send_message","base_url":"http://127.0.0.1:1","token":"x",
-                "channel_id":"c1","root_id":null,"local_id":"local-1","message":"hello"}"#,
-            db,
-        )
+                "channel_id":"c1","root_id":null,"local_id":"local-1","message":"hello"}"#, account)
         .await;
 
         let server = MockServer::start().await;
@@ -2258,10 +2261,8 @@ mod tests {
             .mount(&server)
             .await;
 
-        let response = dispatch(
-            &format!(r#"{{"command":"flush_outbox","base_url":"{}","token":"x"}}"#, server.uri()),
-            db,
-        )
+        let response = dispatch_for(
+            &format!(r#"{{"command":"flush_outbox","base_url":"{}","token":"x"}}"#, server.uri()), account)
         .await;
         assert!(response.contains(r#""flushed":1"#), "{response}");
     }
@@ -2272,12 +2273,10 @@ mod tests {
         use wiremock::matchers::{method, path};
         use wiremock::{Mock, MockServer, ResponseTemplate};
 
-        let db = test_db();
-        dispatch(
+        let account = test_db();
+        dispatch_for(
             r#"{"command":"send_message","base_url":"http://127.0.0.1:1","token":"x",
-                "channel_id":"c1","root_id":null,"local_id":"local-1","message":"hello"}"#,
-            db,
-        )
+                "channel_id":"c1","root_id":null,"local_id":"local-1","message":"hello"}"#, account)
         .await;
 
         let server = MockServer::start().await;
@@ -2293,13 +2292,11 @@ mod tests {
             .mount(&server)
             .await;
 
-        dispatch(
-            &format!(r#"{{"command":"flush_outbox","base_url":"{}","token":"x"}}"#, server.uri()),
-            db,
-        )
+        dispatch_for(
+            &format!(r#"{{"command":"flush_outbox","base_url":"{}","token":"x"}}"#, server.uri()), account)
         .await;
 
-        let outbox = dispatch(r#"{"command":"get_cached_outbox"}"#, db).await;
+        let outbox = dispatch_for(r#"{"command":"get_cached_outbox"}"#, account).await;
         assert!(outbox.contains("local-1"), "an unchecked message must stay queued: {outbox}");
     }
 
@@ -2309,17 +2306,15 @@ mod tests {
     /// of silently landing in the offline outbox.
     #[tokio::test]
     async fn sending_a_message_with_attachments_while_offline_fails_instead_of_queuing() {
-        let db = test_db();
-        let response = dispatch(
+        let account = test_db();
+        let response = dispatch_for(
             r#"{"command":"send_message","base_url":"http://127.0.0.1:1","token":"x",
                 "channel_id":"c1","root_id":null,"local_id":"local-1","message":"hello",
-                "file_ids":["f1"]}"#,
-            db,
-        )
+                "file_ids":["f1"]}"#, account)
         .await;
         assert!(response.contains(r#""ok":false"#));
 
-        let outbox = dispatch(r#"{"command":"get_cached_outbox"}"#, db).await;
+        let outbox = dispatch_for(r#"{"command":"get_cached_outbox"}"#, account).await;
         assert!(!outbox.contains("local-1"));
     }
 
@@ -2327,7 +2322,8 @@ mod tests {
     async fn search_cached_messages_finds_a_word_already_in_the_cache() {
         use crate::models::Post;
 
-        let db = test_db();
+        let account = test_db();
+        let db = &account.db;
         db.lock().unwrap().upsert_post(&Post {
             id: "p1".into(),
             channel_id: "c1".into(),
@@ -2341,15 +2337,15 @@ mod tests {
             metadata: Default::default(),
         }).unwrap();
 
-        let response = dispatch(r#"{"command":"search_cached_messages","query":"coffee"}"#, db).await;
+        let response = dispatch_for(r#"{"command":"search_cached_messages","query":"coffee"}"#, account).await;
         assert!(response.contains(r#""ok":true"#));
         assert!(response.contains("p1"));
     }
 
     #[tokio::test]
     async fn cached_reads_start_out_empty_but_dont_error() {
-        let db = test_db();
-        let response = dispatch(r#"{"command":"get_cached_teams"}"#, db).await;
+        let account = test_db();
+        let response = dispatch_for(r#"{"command":"get_cached_teams"}"#, account).await;
         assert!(response.contains(r#""ok":true"#));
         assert!(response.contains(r#""teams":[]"#));
     }
@@ -2370,19 +2366,17 @@ mod tests {
             .mount(&server)
             .await;
 
-        let db = test_db();
+        let account = test_db();
 
-        let network_response = dispatch(
-            &format!(r#"{{"command":"get_teams","base_url":"{}","token":"tok"}}"#, server.uri()),
-            db,
-        )
+        let network_response = dispatch_for(
+            &format!(r#"{{"command":"get_teams","base_url":"{}","token":"tok"}}"#, server.uri()), account)
         .await;
         assert!(network_response.contains(r#""ok":true"#));
         assert!(network_response.contains("Acme Corp"));
 
         drop(server); // the offline read below must not need the network at all
 
-        let cached_response = dispatch(r#"{"command":"get_cached_teams"}"#, db).await;
+        let cached_response = dispatch_for(r#"{"command":"get_cached_teams"}"#, account).await;
         assert!(cached_response.contains(r#""ok":true"#));
         assert!(cached_response.contains("Acme Corp"));
     }
@@ -2398,7 +2392,7 @@ mod tests {
         use wiremock::matchers::{method, path};
         use wiremock::{Mock, MockServer, ResponseTemplate};
 
-        let db = test_db();
+        let account = test_db();
         let channel_body = serde_json::json!([
             { "id": "c1", "team_id": "t1", "name": "general", "display_name": "General", "type": "O" }
         ]);
@@ -2420,10 +2414,8 @@ mod tests {
             .mount(&server)
             .await;
 
-        let response = dispatch(
-            &format!(r#"{{"command":"get_channels","base_url":"{}","token":"tok","team_id":"t1"}}"#, server.uri()),
-            db,
-        )
+        let response = dispatch_for(
+            &format!(r#"{{"command":"get_channels","base_url":"{}","token":"tok","team_id":"t1"}}"#, server.uri()), account)
         .await;
         assert!(response.contains(r#""is_muted":true"#), "expected muted after first fetch: {response}");
         assert!(response.contains(r#""mention_count":2"#));
@@ -2443,10 +2435,8 @@ mod tests {
             .mount(&server2)
             .await;
 
-        let response2 = dispatch(
-            &format!(r#"{{"command":"get_channels","base_url":"{}","token":"tok","team_id":"t1"}}"#, server2.uri()),
-            db,
-        )
+        let response2 = dispatch_for(
+            &format!(r#"{{"command":"get_channels","base_url":"{}","token":"tok","team_id":"t1"}}"#, server2.uri()), account)
         .await;
         assert!(response2.contains(r#""ok":true"#));
         assert!(response2.contains(r#""is_muted":true"#), "mute state must survive a failed member fetch: {response2}");
@@ -2477,14 +2467,13 @@ mod tests {
             .mount(&server)
             .await;
 
-        let db = test_db();
-        let response = dispatch(
+        let account = test_db();
+        let db = &account.db;
+        let response = dispatch_for(
             &format!(
                 r#"{{"command":"add_reaction","base_url":"{}","token":"tok","user_id":"u1","post_id":"p1","emoji_name":"+1"}}"#,
                 server.uri()
-            ),
-            db,
-        )
+            ), account)
         .await;
 
         assert!(response.contains(r#""ok":true"#));
@@ -2498,15 +2487,15 @@ mod tests {
 
     #[tokio::test]
     async fn send_typing_is_ok_even_with_no_active_websocket() {
-        let db = test_db();
-        let response = dispatch(r#"{"command":"send_typing","channel_id":"c1"}"#, db).await;
+        let account = test_db();
+        let response = dispatch_for(r#"{"command":"send_typing","channel_id":"c1"}"#, account).await;
         assert!(response.contains(r#""ok":true"#));
     }
 
     #[tokio::test]
     async fn send_active_status_is_ok_even_with_no_active_websocket() {
-        let db = test_db();
-        let response = dispatch(r#"{"command":"send_active_status","is_active":true}"#, db).await;
+        let account = test_db();
+        let response = dispatch_for(r#"{"command":"send_active_status","is_active":true}"#, account).await;
         assert!(response.contains(r#""ok":true"#));
     }
 
@@ -2524,41 +2513,40 @@ mod tests {
             .mount(&server)
             .await;
 
-        let db = test_db();
-        let response = dispatch(
+        let account = test_db();
+        let response = dispatch_for(
             &format!(
                 r#"{{"command":"open_direct_message","base_url":"{}","token":"tok","user_id":"u1","other_user_id":"u2"}}"#,
                 server.uri()
-            ),
-            db,
-        )
+            ), account)
         .await;
         assert!(response.contains(r#""ok":true"#));
         assert!(response.contains("dm1"));
 
         // Warmed the cache, findable via GetCachedChannels for its team ("" for a DM).
-        let cached = dispatch(r#"{"command":"get_cached_channels","team_id":""}"#, db).await;
+        let cached = dispatch_for(r#"{"command":"get_cached_channels","team_id":""}"#, account).await;
         assert!(cached.contains("dm1"));
     }
 
     #[tokio::test]
     async fn stop_websocket_is_ok_even_with_no_active_connection() {
         let _globals = crate::ws::TEST_GLOBALS.lock().await;
-        let db = test_db();
-        let response = dispatch(r#"{"command":"stop_web_socket"}"#, db).await;
+        let account = test_db();
+        let response = dispatch_for(r#"{"command":"stop_web_socket"}"#, account).await;
         assert!(response.contains(r#""ok":true"#), "unexpected response: {response}");
     }
 
     #[tokio::test]
     async fn get_typing_users_returns_whats_currently_recorded() {
-        let db = test_db();
+        let account = test_db();
+        let db = &account.db;
         db.lock().unwrap().record_typing("c1", "u1", chrono::Utc::now().timestamp_millis()).unwrap();
 
-        let response = dispatch(r#"{"command":"get_typing_users","channel_id":"c1"}"#, db).await;
+        let response = dispatch_for(r#"{"command":"get_typing_users","channel_id":"c1"}"#, account).await;
         assert!(response.contains(r#""ok":true"#));
         assert!(response.contains("u1"));
 
-        let response = dispatch(r#"{"command":"get_typing_users","channel_id":"c2"}"#, db).await;
+        let response = dispatch_for(r#"{"command":"get_typing_users","channel_id":"c2"}"#, account).await;
         assert!(response.contains(r#""user_ids":[]"#));
     }
 
@@ -2576,14 +2564,12 @@ mod tests {
             .mount(&server)
             .await;
 
-        let db = test_db();
-        let response = dispatch(
+        let account = test_db();
+        let response = dispatch_for(
             &format!(
                 r#"{{"command":"set_status","base_url":"{}","token":"tok","user_id":"u1","status":"dnd"}}"#,
                 server.uri()
-            ),
-            db,
-        )
+            ), account)
         .await;
 
         assert!(response.contains(r#""ok":true"#));
@@ -2605,29 +2591,25 @@ mod tests {
             .mount(&server)
             .await;
 
-        let db = test_db();
-        let response = dispatch(
+        let account = test_db();
+        let response = dispatch_for(
             &format!(
                 r#"{{"command":"update_my_profile","base_url":"{}","token":"tok","user_id":"u1","first_name":" Vincent ","last_name":"Hermann","nickname":null}}"#,
                 server.uri()
-            ),
-            db,
-        )
+            ), account)
         .await;
         assert!(response.contains(r#""ok":true"#), "{response}");
 
-        let cached = dispatch(r#"{"command":"get_cached_users","user_ids":["u1"]}"#, db).await;
+        let cached = dispatch_for(r#"{"command":"get_cached_users","user_ids":["u1"]}"#, account).await;
         assert!(cached.contains(r#""first_name":"Vincent""#), "{cached}");
     }
 
     #[tokio::test]
     async fn update_my_profile_refuses_a_hidden_character_without_asking_the_server() {
-        let db = test_db();
+        let account = test_db();
         // No server at this address: a request would fail differently.
-        let response = dispatch(
-            "{\"command\":\"update_my_profile\",\"base_url\":\"http://127.0.0.1:9\",\"token\":\"tok\",\"user_id\":\"u1\",\"nickname\":\"ab\\u202Ecd\"}",
-            db,
-        )
+        let response = dispatch_for(
+            "{\"command\":\"update_my_profile\",\"base_url\":\"http://127.0.0.1:9\",\"token\":\"tok\",\"user_id\":\"u1\",\"nickname\":\"ab\\u202Ecd\"}", account)
         .await;
         assert!(response.contains(r#""ok":false"#), "{response}");
         assert!(response.contains("invisible or control character"), "{response}");
@@ -2645,14 +2627,12 @@ mod tests {
             .mount(&server)
             .await;
 
-        let db = test_db();
-        let response = dispatch(
+        let account = test_db();
+        let response = dispatch_for(
             &format!(
                 r#"{{"command":"set_channel_muted","base_url":"{}","token":"tok","user_id":"u1","channel_id":"c1","muted":true}}"#,
                 server.uri()
-            ),
-            db,
-        )
+            ), account)
         .await;
 
         assert!(response.contains(r#""ok":true"#));
@@ -2673,14 +2653,12 @@ mod tests {
             .mount(&server)
             .await;
 
-        let db = test_db();
-        let response = dispatch(
+        let account = test_db();
+        let response = dispatch_for(
             &format!(
                 r#"{{"command":"get_last_viewed_at","base_url":"{}","token":"tok","channel_id":"c1"}}"#,
                 server.uri()
-            ),
-            db,
-        )
+            ), account)
         .await;
 
         assert!(response.contains(r#""ok":true"#), "{response}");
@@ -2702,21 +2680,19 @@ mod tests {
             .mount(&server)
             .await;
 
-        let db = test_db();
-        let response = dispatch(
+        let account = test_db();
+        let response = dispatch_for(
             &format!(
                 r#"{{"command":"get_channel_members","base_url":"{}","token":"tok","channel_id":"gm1"}}"#,
                 server.uri()
-            ),
-            db,
-        )
+            ), account)
         .await;
         assert!(response.contains(r#""ok":true"#));
         assert!(response.contains("u1"));
         assert!(response.contains("u2"));
 
         // Now served from the cache without hitting the network again.
-        let response = dispatch(r#"{"command":"get_cached_channel_members","channel_id":"gm1"}"#, db).await;
+        let response = dispatch_for(r#"{"command":"get_cached_channel_members","channel_id":"gm1"}"#, account).await;
         assert!(response.contains(r#""ok":true"#));
         assert!(response.contains("u1"));
         assert!(response.contains("u2"));
@@ -2736,14 +2712,13 @@ mod tests {
             .mount(&server)
             .await;
 
-        let db = test_db();
-        let response = dispatch(
+        let account = test_db();
+        let db = &account.db;
+        let response = dispatch_for(
             &format!(
                 r#"{{"command":"search_users","base_url":"{}","token":"tok","channel_id":"c1","term":"vin"}}"#,
                 server.uri()
-            ),
-            db,
-        )
+            ), account)
         .await;
         assert!(response.contains(r#""ok":true"#));
         assert!(response.contains("jdupont"));
@@ -2771,7 +2746,8 @@ mod tests {
             .mount(&server)
             .await;
 
-        let db = test_db();
+        let account = test_db();
+        let db = &account.db;
         db.lock().unwrap().upsert_post(&Post {
             id: "p1".into(),
             channel_id: "c1".into(),
@@ -2787,13 +2763,11 @@ mod tests {
                 ..Default::default()
             },
         }).unwrap();
-        let response = dispatch(
+        let response = dispatch_for(
             &format!(
                 r#"{{"command":"edit_message","base_url":"{}","token":"tok","post_id":"p1","message":"edited"}}"#,
                 server.uri()
-            ),
-            db,
-        )
+            ), account)
         .await;
         assert!(response.contains(r#""ok":true"#));
 
@@ -2816,7 +2790,8 @@ mod tests {
             .mount(&server)
             .await;
 
-        let db = test_db();
+        let account = test_db();
+        let db = &account.db;
         db.lock().unwrap().upsert_post(&Post {
             id: "p1".into(),
             channel_id: "c1".into(),
@@ -2830,13 +2805,11 @@ mod tests {
             metadata: Default::default(),
         }).unwrap();
 
-        let response = dispatch(
+        let response = dispatch_for(
             &format!(
                 r#"{{"command":"delete_message","base_url":"{}","token":"tok","post_id":"p1"}}"#,
                 server.uri()
-            ),
-            db,
-        )
+            ), account)
         .await;
         assert!(response.contains(r#""ok":true"#));
 
@@ -2850,7 +2823,8 @@ mod tests {
     async fn the_channel_and_thread_revisions_carry_the_pin_count() {
         use crate::models::Post;
 
-        let db = test_db();
+        let account = test_db();
+        let db = &account.db;
         for (id, root_id, is_pinned) in [("p1", "", true), ("p2", "p1", false), ("p3", "", true)] {
             db.lock().unwrap().upsert_post(&Post {
                 id: id.into(),
@@ -2867,10 +2841,10 @@ mod tests {
             .unwrap();
         }
 
-        let channel = dispatch(r#"{"command":"get_channel_revision","channel_id":"c1"}"#, db).await;
+        let channel = dispatch_for(r#"{"command":"get_channel_revision","channel_id":"c1"}"#, account).await;
         assert!(channel.contains(r#""pinned":2"#), "{channel}");
 
-        let thread = dispatch(r#"{"command":"get_thread_revision","root_id":"p1"}"#, db).await;
+        let thread = dispatch_for(r#"{"command":"get_thread_revision","root_id":"p1"}"#, account).await;
         assert!(thread.contains(r#""pinned":1"#), "{thread}");
     }
 
@@ -2882,7 +2856,8 @@ mod tests {
         use wiremock::matchers::{method, path};
         use wiremock::{Mock, MockServer, ResponseTemplate};
 
-        let db = test_db();
+        let account = test_db();
+        let db = &account.db;
         let post = |id: &str, at: i64| serde_json::json!({
             "id": id, "channel_id": "c1", "user_id": "u1", "message": id, "create_at": at
         });
@@ -2915,7 +2890,7 @@ mod tests {
             })
             .unwrap();
 
-        let response = dispatch(&get_posts, db).await;
+        let response = dispatch_for(&get_posts, account).await;
         assert!(response.contains(r#""ok":true"#), "{response}");
 
         let cached: Vec<String> = db.lock().unwrap().cached_posts_for_channel("c1").unwrap().into_iter().map(|p| p.id).collect();
@@ -2963,8 +2938,9 @@ mod tests {
 
     /// A test database holding posts `p{from}`…`p{to - 1}` of `channel`, as
     /// a cache filled on an earlier day would.
-    fn db_with_history(channel: &str, from: usize, to: usize) -> &'static Mutex<Database> {
-        let db = test_db();
+    fn db_with_history(channel: &str, from: usize, to: usize) -> &'static Account {
+        let account = test_db();
+        let db = &account.db;
         for i in from..to {
             db.lock()
                 .unwrap()
@@ -2982,7 +2958,7 @@ mod tests {
                 })
                 .unwrap();
         }
-        db
+        account
     }
 
     async fn serve_history(channel: &'static str, count: usize) -> (wiremock::MockServer, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
@@ -3010,11 +2986,12 @@ mod tests {
     /// must not show its old messages right next to the newest page.
     #[tokio::test]
     async fn get_posts_fills_the_hole_left_by_messages_missed_meanwhile() {
-        let db = db_with_history("gap-filled", 0, 100);
+        let account = db_with_history("gap-filled", 0, 100);
+        let db = &account.db;
         let (server, before_requests) = serve_history("gap-filled", 400).await;
         let get_posts = format!(r#"{{"command":"get_posts","base_url":"{}","token":"tok","channel_id":"gap-filled"}}"#, server.uri());
 
-        let response = dispatch(&get_posts, db).await;
+        let response = dispatch_for(&get_posts, account).await;
         assert!(response.contains(r#""ok":true"#), "{response}");
         assert_eq!(cached_indexes(db, "gap-filled"), (0..400).collect::<Vec<_>>(), "every message, with no hole");
         assert_eq!(before_requests.load(std::sync::atomic::Ordering::SeqCst), 2, "200 at a time, from the newest page back to the cache");
@@ -3024,11 +3001,12 @@ mod tests {
     /// must cost no request beyond the newest page.
     #[tokio::test]
     async fn get_posts_asks_nothing_more_when_the_page_reaches_the_cache() {
-        let db = db_with_history("gap-none", 0, 100);
+        let account = db_with_history("gap-none", 0, 100);
+        let db = &account.db;
         let (server, before_requests) = serve_history("gap-none", 130).await;
         let get_posts = format!(r#"{{"command":"get_posts","base_url":"{}","token":"tok","channel_id":"gap-none"}}"#, server.uri());
 
-        let response = dispatch(&get_posts, db).await;
+        let response = dispatch_for(&get_posts, account).await;
         assert!(response.contains(r#""ok":true"#), "{response}");
         assert_eq!(cached_indexes(db, "gap-none"), (0..130).collect::<Vec<_>>());
         assert_eq!(before_requests.load(std::sync::atomic::Ordering::SeqCst), 0);
@@ -3038,11 +3016,12 @@ mod tests {
     /// sit right before the newest as if nothing had been said in between.
     #[tokio::test]
     async fn get_posts_forgets_the_old_messages_beyond_a_hole_too_long_to_fill() {
-        let db = db_with_history("gap-long", 0, 100);
+        let account = db_with_history("gap-long", 0, 100);
+        let db = &account.db;
         let (server, _) = serve_history("gap-long", 3_000).await;
         let get_posts = format!(r#"{{"command":"get_posts","base_url":"{}","token":"tok","channel_id":"gap-long"}}"#, server.uri());
 
-        let response = dispatch(&get_posts, db).await;
+        let response = dispatch_for(&get_posts, account).await;
         assert!(response.contains(r#""ok":true"#), "{response}");
         let cached = cached_indexes(db, "gap-long");
         assert!(cached.iter().all(|&i| i >= 100), "the messages from before the hole are gone");
@@ -3077,12 +3056,13 @@ mod tests {
     /// back to it left a hole between it and what the cache held before.
     #[tokio::test]
     async fn get_posts_fills_past_messages_cached_on_their_own_in_the_hole() {
-        let db = db_with_history("gap-island", 0, 100);
+        let account = db_with_history("gap-island", 0, 100);
+        let db = &account.db;
         cache_island(db, "gap-island", 250..260);
         let (server, _) = serve_history("gap-island", 400).await;
         let get_posts = format!(r#"{{"command":"get_posts","base_url":"{}","token":"tok","channel_id":"gap-island"}}"#, server.uri());
 
-        let response = dispatch(&get_posts, db).await;
+        let response = dispatch_for(&get_posts, account).await;
         assert!(response.contains(r#""ok":true"#), "{response}");
         assert_eq!(cached_indexes(db, "gap-island"), (0..400).collect::<Vec<_>>(), "every message, with no hole");
     }
@@ -3091,12 +3071,13 @@ mod tests {
     /// reached the cache, so nothing older was fetched at all.
     #[tokio::test]
     async fn get_posts_does_not_take_an_island_in_the_newest_page_for_the_cache() {
-        let db = db_with_history("gap-overlap", 0, 100);
+        let account = db_with_history("gap-overlap", 0, 100);
+        let db = &account.db;
         cache_island(db, "gap-overlap", 330..350);
         let (server, _) = serve_history("gap-overlap", 400).await;
         let get_posts = format!(r#"{{"command":"get_posts","base_url":"{}","token":"tok","channel_id":"gap-overlap"}}"#, server.uri());
 
-        let response = dispatch(&get_posts, db).await;
+        let response = dispatch_for(&get_posts, account).await;
         assert!(response.contains(r#""ok":true"#), "{response}");
         assert_eq!(cached_indexes(db, "gap-overlap"), (0..400).collect::<Vec<_>>(), "every message, with no hole");
     }
@@ -3105,7 +3086,8 @@ mod tests {
     /// sat between messages from long before and long after it.
     #[test]
     fn an_island_newer_than_the_history_is_not_shown_in_the_channel() {
-        let db = db_with_history("island-view", 0, 100);
+        let account = db_with_history("island-view", 0, 100);
+        let db = &account.db;
         cache_island(db, "island-view", 250..260);
         assert_eq!(cached_indexes(db, "island-view"), (0..100).collect::<Vec<_>>());
         assert!(db.lock().unwrap().cached_post("p255").unwrap().is_some(), "still cached for its own panel");
@@ -3116,7 +3098,8 @@ mod tests {
     /// landing afterwards, must not bring that history back above the hole.
     #[tokio::test]
     async fn an_older_page_landing_after_the_history_was_cut_stays_an_island() {
-        let db = db_with_history("older-race", 0, 100);
+        let account = db_with_history("older-race", 0, 100);
+        let db = &account.db;
         let (server, _) = serve_history("older-race", 400).await;
         let client = MattermostClient::new(server.uri()).with_token("tok");
         db.lock().unwrap().set_history_from("older-race", history_time(50)).unwrap();
@@ -3130,7 +3113,7 @@ mod tests {
         db.lock().unwrap().forget_posts_before("older-race", history_time(300)).unwrap();
 
         let (older, more) = client.get_posts_before("older-race", &oldest_id, OLDER_PAGE).await.unwrap();
-        lay_down_older_page(db, "older-race", from, &oldest_id, &older, !more);
+        lay_down_older_page(account, "older-race", from, &oldest_id, &older, !more);
 
         let shown = cached_indexes(db, "older-race");
         assert!(shown.iter().all(|&i| i >= 300), "nothing from before the cut is shown: {shown:?}");
@@ -3141,7 +3124,8 @@ mod tests {
     /// fetch a thousand messages back to meet it.
     #[tokio::test]
     async fn get_posts_does_not_fill_back_to_an_old_pinned_message() {
-        let db = test_db();
+        let account = test_db();
+        let db = &account.db;
         db.lock()
             .unwrap()
             .upsert_post(&crate::models::Post {
@@ -3160,7 +3144,7 @@ mod tests {
         let (server, before_requests) = serve_history("gap-pinned", 2_000).await;
         let get_posts = format!(r#"{{"command":"get_posts","base_url":"{}","token":"tok","channel_id":"gap-pinned"}}"#, server.uri());
 
-        let response = dispatch(&get_posts, db).await;
+        let response = dispatch_for(&get_posts, account).await;
         assert!(response.contains(r#""ok":true"#), "{response}");
         assert_eq!(before_requests.load(std::sync::atomic::Ordering::SeqCst), 0);
     }
@@ -3169,28 +3153,29 @@ mod tests {
     /// until the channel's first message — then asks nothing more.
     #[tokio::test]
     async fn older_messages_are_fetched_page_by_page_back_to_the_start() {
-        let db = test_db();
+        let account = test_db();
+        let db = &account.db;
         let (server, before_requests) = serve_history("older", 400).await;
         let request = |command: &str| {
             format!(r#"{{"command":"{command}","base_url":"{}","token":"tok","channel_id":"older"}}"#, server.uri())
         };
 
-        assert!(dispatch(&request("get_posts"), db).await.contains(r#""ok":true"#));
+        assert!(dispatch_for(&request("get_posts"), account).await.contains(r#""ok":true"#));
         assert_eq!(cached_indexes(db, "older"), (340..400).collect::<Vec<_>>(), "the newest page only");
 
-        let response = dispatch(&request("get_older_posts"), db).await;
+        let response = dispatch_for(&request("get_older_posts"), account).await;
         assert!(response.contains(r#""at_start":false"#), "{response}");
         assert_eq!(cached_indexes(db, "older"), (280..400).collect::<Vec<_>>(), "one page more, right above");
 
         for _ in 0..5 {
-            dispatch(&request("get_older_posts"), db).await;
+            dispatch_for(&request("get_older_posts"), account).await;
         }
         assert_eq!(cached_indexes(db, "older"), (0..400).collect::<Vec<_>>());
-        let complete = dispatch(r#"{"command":"get_history_complete","channel_id":"older"}"#, db).await;
+        let complete = dispatch_for(r#"{"command":"get_history_complete","channel_id":"older"}"#, account).await;
         assert!(complete.contains(r#""complete":true"#), "{complete}");
 
         let asked = before_requests.load(std::sync::atomic::Ordering::SeqCst);
-        let response = dispatch(&request("get_older_posts"), db).await;
+        let response = dispatch_for(&request("get_older_posts"), account).await;
         assert!(response.contains(r#""at_start":true"#), "{response}");
         assert_eq!(before_requests.load(std::sync::atomic::Ordering::SeqCst), asked, "nothing asked past the start");
     }
@@ -3199,10 +3184,11 @@ mod tests {
     /// part of the channel's history, and must not be shown right above it.
     #[tokio::test]
     async fn an_old_message_cached_on_its_own_is_not_shown_in_the_channel() {
-        let db = test_db();
+        let account = test_db();
+        let db = &account.db;
         let (server, _) = serve_history("islands", 400).await;
         let get_posts = format!(r#"{{"command":"get_posts","base_url":"{}","token":"tok","channel_id":"islands"}}"#, server.uri());
-        assert!(dispatch(&get_posts, db).await.contains(r#""ok":true"#));
+        assert!(dispatch_for(&get_posts, account).await.contains(r#""ok":true"#));
 
         for (id, at, is_pinned) in [("p10", history_time(10), true), ("p20", history_time(20), false)] {
             db.lock()
@@ -3232,7 +3218,7 @@ mod tests {
         use wiremock::matchers::{method, path};
         use wiremock::{Mock, MockServer, ResponseTemplate};
 
-        let db = test_db();
+        let account = test_db();
         let both = serde_json::json!([
             { "id": "c1", "team_id": "t1", "name": "general", "display_name": "General", "type": "O" },
             { "id": "c2", "team_id": "t1", "name": "old-news", "display_name": "Old news", "type": "O" },
@@ -3256,14 +3242,12 @@ mod tests {
                 .mount(&server)
                 .await;
 
-            let response = dispatch(
-                &format!(r#"{{"command":"get_channels","base_url":"{}","token":"tok","team_id":"t1"}}"#, server.uri()),
-                db,
-            )
+            let response = dispatch_for(
+                &format!(r#"{{"command":"get_channels","base_url":"{}","token":"tok","team_id":"t1"}}"#, server.uri()), account)
             .await;
             assert!(response.contains(r#""ok":true"#), "{response}");
 
-            let cached = dispatch(r#"{"command":"get_cached_channels","team_id":"t1"}"#, db).await;
+            let cached = dispatch_for(r#"{"command":"get_cached_channels","team_id":"t1"}"#, account).await;
             assert_eq!(cached.contains("old-news"), expect_old_news, "{cached}");
             assert!(cached.contains("general") && cached.contains("dm1"), "{cached}");
         }
@@ -3276,7 +3260,8 @@ mod tests {
         use wiremock::matchers::{method, path};
         use wiremock::{Mock, MockServer, ResponseTemplate};
 
-        let db = test_db();
+        let account = test_db();
+        let db = &account.db;
         db.lock()
             .unwrap()
             .upsert_channel(&crate::models::Channel {
@@ -3306,10 +3291,8 @@ mod tests {
             .mount(&server)
             .await;
 
-        dispatch(
-            &format!(r#"{{"command":"get_channels","base_url":"{}","token":"tok","team_id":"t1"}}"#, server.uri()),
-            db,
-        )
+        dispatch_for(
+            &format!(r#"{{"command":"get_channels","base_url":"{}","token":"tok","team_id":"t1"}}"#, server.uri()), account)
         .await;
 
         assert_eq!(db.lock().unwrap().cached_channels_for_team("t1").unwrap().len(), 1);
@@ -3323,12 +3306,10 @@ mod tests {
         use wiremock::matchers::{method, path};
         use wiremock::{Mock, MockServer, ResponseTemplate};
 
-        let db = test_db();
-        dispatch(
+        let account = test_db();
+        dispatch_for(
             r#"{"command":"send_message","base_url":"http://127.0.0.1:1","token":"x",
-                "channel_id":"c1","root_id":null,"local_id":"local-1","message":"hello"}"#,
-            db,
-        )
+                "channel_id":"c1","root_id":null,"local_id":"local-1","message":"hello"}"#, account)
         .await;
 
         let server = MockServer::start().await;
@@ -3338,15 +3319,13 @@ mod tests {
             .mount(&server)
             .await;
 
-        let response = dispatch(
-            &format!(r#"{{"command":"flush_outbox","base_url":"{}","token":"stale"}}"#, server.uri()),
-            db,
-        )
+        let response = dispatch_for(
+            &format!(r#"{{"command":"flush_outbox","base_url":"{}","token":"stale"}}"#, server.uri()), account)
         .await;
         assert!(response.contains(r#""ok":false"#), "{response}");
         assert!(response.contains("Your session has expired"), "{response}");
 
-        let outbox = dispatch(r#"{"command":"get_cached_outbox"}"#, db).await;
+        let outbox = dispatch_for(r#"{"command":"get_cached_outbox"}"#, account).await;
         assert!(outbox.contains("local-1"), "a refused session must not drop what the user typed: {outbox}");
     }
 

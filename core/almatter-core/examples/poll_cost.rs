@@ -3,11 +3,11 @@
 //! minimal "has anything changed?" probe.
 //! Run: cargo run -p almatter-core --release --example poll_cost -- <db copy> <channel_id>
 
-use std::sync::Mutex;
 use std::time::Instant;
 
 use almatter_core::db::Database;
-use almatter_core::dispatch::dispatch;
+use almatter_core::account::Account;
+use almatter_core::dispatch::dispatch_for;
 
 #[tokio::main]
 async fn main() {
@@ -18,19 +18,19 @@ async fn main() {
     };
     println!("canal mesuré : {channel}");
 
-    let db: &'static Mutex<Database> =
-        Box::leak(Box::new(Mutex::new(Database::open(&path).expect("open cache"))));
+    let account: &'static Account = Box::leak(Box::new(Account::with_database(Database::open(&path).expect("open cache"))));
+    let db = &account.db;
 
     let request = format!(r#"{{"command":"get_cached_posts","channel_id":"{channel}"}}"#);
 
     // Warm up: first call pays page-cache and statement costs once.
-    let warm = dispatch(&request, db).await;
+    let warm = dispatch_for(&request, account).await;
     println!("charge utile JSON : {:.1} Ko", warm.len() as f64 / 1024.0);
 
     const RUNS: u32 = 50;
     let start = Instant::now();
     for _ in 0..RUNS {
-        std::hint::black_box(dispatch(&request, db).await);
+        std::hint::black_box(dispatch_for(&request, account).await);
     }
     let full = start.elapsed() / RUNS;
     println!("get_cached_posts        : {:>8.2} ms / appel", full.as_secs_f64() * 1000.0);
@@ -38,11 +38,11 @@ async fn main() {
     // The real new command, measured end to end through the dispatcher
     // (JSON envelope included), not just the raw SQL.
     let probe_req = format!(r#"{{"command":"get_channel_revision","channel_id":"{channel}"}}"#);
-    let probe_out = dispatch(&probe_req, db).await;
+    let probe_out = dispatch_for(&probe_req, account).await;
     println!("réponse sonde         : {} octets  {}", probe_out.len(), probe_out);
     let start = Instant::now();
     for _ in 0..RUNS {
-        std::hint::black_box(dispatch(&probe_req, db).await);
+        std::hint::black_box(dispatch_for(&probe_req, account).await);
     }
     let via_dispatch = start.elapsed() / RUNS;
     println!("get_channel_revision    : {:>8.3} ms / appel", via_dispatch.as_secs_f64() * 1000.0);
