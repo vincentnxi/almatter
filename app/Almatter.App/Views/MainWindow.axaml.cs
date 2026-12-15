@@ -113,32 +113,12 @@ public partial class MainWindow : Window
         // Remembers the window size across restarts — read once on the way
         // in, written back on the way out. Closing (not Closed) fires while
         // Width/Height are still the real, current values.
-        Closing += (_, _) =>
-        {
-            if (DataContext is not MainViewModel vm)
-            {
-                return;
-            }
+        Closing += (_, _) => RememberPlacement();
 
-            // Size and position are only meaningful in the normal state: a
-            // maximised window reports the screen, and restoring THAT as a
-            // normal window would leave no way to tell the two apart next
-            // launch. The maximised flag carries that on its own, and the
-            // stored size stays the one to un-maximise back to.
-            vm.Settings.WindowMaximised = WindowState == WindowState.Maximized;
-            if (WindowState == WindowState.Normal)
-            {
-                vm.Settings.WindowWidth = Width;
-                vm.Settings.WindowHeight = Height;
-                vm.Settings.WindowX = Position.X;
-                vm.Settings.WindowY = Position.Y;
-            }
-
-            // Saved whatever the window state: a sidebar dragged wider while
-            // maximised is still a deliberate preference.
-            vm.Settings.SidebarWidth = AppGrid.ColumnDefinitions[0].ActualWidth;
-        };
-
+        // Other saved servers' notifications show here too, whichever
+        // server this window has.
+        AccountHub.Instance.NotificationReceived += OnBackgroundNotification;
+        Closed += (_, _) => AccountHub.Instance.NotificationReceived -= OnBackgroundNotification;
         // The native handle doesn't exist yet at construction time (before
         // the window is actually shown), so the very first title-bar paint
         // has to wait for Opened — later changes (theme switch, Windows'
@@ -218,6 +198,22 @@ public partial class MainWindow : Window
             };
 
             vm.LoggedOut += (_, _) => PerformLogout();
+            vm.SwitchServerRequested += (_, entry) => OnSwitchServerRequested(entry);
+            vm.AddServerRequested += (_, _) =>
+            {
+                if (Desktop is { } desktop)
+                {
+                    App.ShowSignInDialog(desktop, this);
+                }
+            };
+            vm.RemoveServerRequested += async (_, _) =>
+            {
+                _settingsWindow?.Close();
+                if (Desktop is { } desktop)
+                {
+                    await App.RemoveServerAsync(desktop, this, vm);
+                }
+            };
             vm.SessionExpired += (_, _) => PerformLogout(sessionExpired: true);
             // The installer is running: closing every window quits the app
             // (settings saved on the way, as on any close), and the
@@ -1289,6 +1285,19 @@ public partial class MainWindow : Window
         }
         WindowState = WindowState.Normal;
         Activate();
+        // From another saved server: that server's window opens, at the message.
+        if (clicked.AccountId.Length > 0 && clicked.AccountId != vm.AccountId)
+        {
+            if (Desktop is { } desktop
+                && SessionStore.LoadAll().Servers.FirstOrDefault(s => s.AccountId == clicked.AccountId) is { } session)
+            {
+                vm.Detach();
+                RememberPlacement();
+                SessionStore.SetActive(session.AccountId);
+                App.ShowMainWindow(desktop, this, session, jumpTo: (clicked.ChannelId, clicked.PostId));
+            }
+            return;
+        }
         _ = vm.JumpToMessageAsync(clicked.ChannelId, clicked.PostId);
     }
 
@@ -1597,11 +1606,13 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (vm.TotalPriorityUnreadCount > 0)
+        // Every saved server counts, the ones in the background too.
+        var priority = vm.TotalPriorityUnreadCount + vm.OtherServersMentionCount;
+        if (priority > 0)
         {
-            Services.TaskbarBadge.Update(handle, Services.TaskbarBadgeKind.Number, vm.TotalPriorityUnreadCount);
+            Services.TaskbarBadge.Update(handle, Services.TaskbarBadgeKind.Number, priority);
         }
-        else if (vm.HasUnreadRegularMessages)
+        else if (vm.HasUnreadRegularMessages || vm.OtherServersHaveUnread)
         {
             Services.TaskbarBadge.Update(handle, Services.TaskbarBadgeKind.Dot);
         }
@@ -1723,21 +1734,79 @@ public partial class MainWindow : Window
     /// Reopens a fresh login screen (the remembered session is already cleared by the time this fires) and closes this window.
     /// After a session that ran out, the screen comes back with the server and account filled in and the reason stated.
     /// </summary>
+    private void OnBackgroundNotification(object? sender, DesktopNotification notification) => ShowDesktopNotification(notification);
+
+    /// <summary>
+    /// Writes the window's size and place into the settings — on the way out,
+    /// and before another server's window opens in its place, which reads
+    /// them on its way in.
+    /// </summary>
+    public void RememberPlacement()
+    {
+        if (DataContext is not MainViewModel vm)
+        {
+            return;
+        }
+
+        // Size and position are only meaningful in the normal state: a
+        // maximised window reports the screen, and restoring THAT as a
+        // normal window would leave no way to tell the two apart next
+        // launch. The maximised flag carries that on its own, and the
+        // stored size stays the one to un-maximise back to.
+        vm.Settings.WindowMaximised = WindowState == WindowState.Maximized;
+        if (WindowState == WindowState.Normal)
+        {
+            vm.Settings.WindowWidth = Width;
+            vm.Settings.WindowHeight = Height;
+            vm.Settings.WindowX = Position.X;
+            vm.Settings.WindowY = Position.Y;
+        }
+
+        // Saved whatever the window state: a sidebar dragged wider while
+        // maximised is still a deliberate preference.
+        vm.Settings.SidebarWidth = AppGrid.ColumnDefinitions[0].ActualWidth;
+    }
+
     private void PerformLogout(bool sessionExpired = false)
     {
-        if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            if (sessionExpired && DataContext is MainViewModel vm)
-            {
-                App.ShowLoginWindow(desktop, Loc.S.ErrorSessionExpired, vm.SessionServerUrl, vm.SessionLoginId);
-            }
-            else
-            {
-                App.ShowLoginWindow(desktop);
-            }
-        }
         _settingsWindow?.Close();
-        Close();
+        if (Desktop is not { } desktop || DataContext is not MainViewModel vm)
+        {
+            Close();
+            return;
+        }
+        if (sessionExpired)
+        {
+            // The server stays saved: signing in again keeps its cache.
+            RememberPlacement();
+            App.ShowLoginWindow(desktop, Loc.S.ErrorSessionExpired, vm.SessionServerUrl, vm.SessionLoginId, vm.AccountId);
+            Close();
+        }
+        else
+        {
+            App.ForgetServer(desktop, this, vm.AccountId);
+        }
+    }
+
+    private static Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime? Desktop =>
+        Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime;
+
+    /// <summary>Another saved server picked in the menu: shown, or its sign-in screen when its session ran out.</summary>
+    private void OnSwitchServerRequested(ServerEntry entry)
+    {
+        if (Desktop is not { } desktop
+            || SessionStore.LoadAll().Servers.FirstOrDefault(s => s.AccountId == entry.AccountId) is not { } session)
+        {
+            return;
+        }
+        if (entry.NeedsSignIn)
+        {
+            App.ShowSignInDialog(desktop, this, again: session);
+        }
+        else
+        {
+            App.SwitchTo(desktop, this, session);
+        }
     }
 
     /// <summary>

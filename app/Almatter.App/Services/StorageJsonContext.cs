@@ -17,6 +17,7 @@ namespace Almatter.App.Services;
 [JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)]
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(Session))]
+[JsonSerializable(typeof(SavedSessions))]
 internal sealed partial class StorageJsonContext : JsonSerializerContext
 {
 }

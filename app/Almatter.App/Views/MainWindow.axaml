@@ -685,11 +685,90 @@
                      window: it drags it, like the channel header, from the
                      very top edge (padding, not margin, so the band has no
                      gap above it). -->
-                <Border Grid.Row="0" Padding="14,14,14,8" Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Text="{Binding TeamName}" FontWeight="Bold" FontSize="14.5" Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <Path Data="M6 9l6 6 6-6" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center" />
-                    </StackPanel>
+                <Border Grid.Row="0" Padding="8,8,14,2" Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar">
+                    <Panel HorizontalAlignment="Left">
+                    <!-- The team's name opens the server menu: the saved servers,
+                         adding one, removing this one. The pastille says another
+                         server has something unread. "User": a click, not a drag. -->
+                    <Button x:Name="ServerMenuButton" Classes="row-button sidebar-row" Command="{Binding ToggleServerMenuCommand}"
+                            WindowDecorationProperties.ElementRole="User"
+                            ToolTip.Tip="{Binding T.SwitchServerTip, Source={x:Static loc:Loc.Instance}}">
+                        <Border Classes="sidebar-row-fill" CornerRadius="{DynamicResource RowRadiusValue}" Padding="6,6">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{Binding TeamName}" FontWeight="Bold" FontSize="14.5" Foreground="{DynamicResource TextPrimaryBrush}"
+                                           TextTrimming="CharacterEllipsis" MaxWidth="200" VerticalAlignment="Center" />
+                                <Path Data="M6 9l6 6 6-6" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center" />
+                                <Border IsVisible="{Binding OtherServersHaveMentions}" Background="{DynamicResource AccentBrush}"
+                                        Width="9" Height="9" CornerRadius="4.5" VerticalAlignment="Center" />
+                                <Border IsVisible="{Binding OtherServersHaveUnread}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.5"
+                                        Width="9" Height="9" CornerRadius="4.5" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                    </Button>
+                    <Popup IsOpen="{Binding IsServerMenuOpen, Mode=TwoWay}" PlacementTarget="{Binding #ServerMenuButton}"
+                           Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True" VerticalOffset="4">
+                        <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
+                                CornerRadius="{DynamicResource RowRadiusValue}" Padding="6" Width="280" BoxShadow="{DynamicResource PopoverShadow}">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="{Binding T.ServersHeader, Source={x:Static loc:Loc.Instance}}" FontSize="11.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextTertiaryBrush}" Margin="8,4,8,4" />
+                                <ItemsControl ItemsSource="{Binding Servers}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="models:ServerEntry">
+                                            <Button Classes="row-button sidebar-row" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                    Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).SwitchServerCommand}" CommandParameter="{Binding}">
+                                                <Border Classes="sidebar-row-fill" CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,6">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                                        <Border Grid.Column="0" Width="28" Height="28" CornerRadius="{DynamicResource RowRadiusValue}" Margin="0,0,10,0"
+                                                                Background="{DynamicResource BgPanelBrush}">
+                                                            <TextBlock Text="{Binding Initial}" FontWeight="Bold" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                        </Border>
+                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Name}" FontSize="13.5" TextTrimming="CharacterEllipsis"
+                                                                       FontWeight="{Binding NameWeight}"
+                                                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                            <TextBlock Text="{Binding Host}" FontSize="11.5" TextTrimming="CharacterEllipsis"
+                                                                       Foreground="{DynamicResource TextTertiaryBrush}" IsVisible="{Binding !NeedsSignIn}" />
+                                                            <TextBlock Text="{Binding T.ServerSignInAgain, Source={x:Static loc:Loc.Instance}}" FontSize="11.5"
+                                                                       Foreground="{DynamicResource DangerBrush}" IsVisible="{Binding NeedsSignIn}" />
+                                                        </StackPanel>
+                                                        <Path Grid.Column="2" IsVisible="{Binding IsActive}" Data="M20 6 9 17l-5-5"
+                                                              Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"
+                                                              Width="13" Height="13" Stretch="Uniform" VerticalAlignment="Center" Margin="8,0,2,0" />
+                                                        <Border Grid.Column="2" IsVisible="{Binding ShowMentionCount}" Background="{DynamicResource AccentBrush}"
+                                                                CornerRadius="9" MinWidth="18" Height="18" Padding="5,0" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding MentionCount}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="Bold" FontSize="10.5"
+                                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Border>
+                                                        <Border Grid.Column="2" IsVisible="{Binding ShowUnreadDot}" Background="{DynamicResource AccentBrush}"
+                                                                Width="8" Height="8" CornerRadius="4" Margin="8,0,5,0" VerticalAlignment="Center" />
+                                                    </Grid>
+                                                </Border>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="4,4" />
+                                <Button Classes="row-button sidebar-row" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Command="{Binding AddServerCommand}">
+                                    <Border Classes="sidebar-row-fill" CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,7">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <Path Data="M12 5v14 M5 12h14" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.8" StrokeLineCap="Round"
+                                                  Width="12" Height="12" Stretch="Uniform" VerticalAlignment="Center" Margin="8,0,8,0" />
+                                            <TextBlock Text="{Binding T.AddServer, Source={x:Static loc:Loc.Instance}}" FontSize="13.5" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Border>
+                                </Button>
+                                <Button Classes="row-button sidebar-row" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Command="{Binding RemoveServerCommand}">
+                                    <Border Classes="sidebar-row-fill" CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,7">
+                                        <TextBlock Text="{Binding T.RemoveServer, Source={x:Static loc:Loc.Instance}}" FontSize="13.5" Margin="38,0,0,0"
+                                                   Foreground="{DynamicResource DangerBrush}" />
+                                    </Border>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+                    </Panel>
                 </Border>
 
                 <!-- Filters the favorites, channels and DMs below by name as
@@ -2860,6 +2939,32 @@
                     <Button Classes="row-button" Command="{Binding ConfirmDeleteMessageCommand}">
                         <Border Background="{DynamicResource DangerBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="12,6">
                             <TextBlock Text="{Binding T.Delete, Source={x:Static loc:Loc.Instance}}" Foreground="White" FontSize="12.5" FontWeight="SemiBold" />
+                        </Border>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- REMOVE SERVER CONFIRMATION -->
+        <Button Classes="row-button" Grid.Column="0" Grid.ColumnSpan="3" IsVisible="{Binding IsRemoveServerConfirmOpen}"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                Command="{Binding CancelRemoveServerCommand}" Background="Transparent" Content="" />
+
+        <Border Grid.Column="0" Grid.ColumnSpan="3" IsVisible="{Binding IsRemoveServerConfirmOpen}"
+                HorizontalAlignment="Center" VerticalAlignment="Center" Width="340"
+                Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="16" BoxShadow="{DynamicResource PopoverShadow}">
+            <StackPanel Spacing="14">
+                <TextBlock Text="{Binding RemoveServerQuestion}" FontSize="13.5" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                    <Button Classes="row-button" Command="{Binding CancelRemoveServerCommand}">
+                        <Border Background="{DynamicResource BgPanelBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="12,6">
+                            <TextBlock Text="{Binding T.Cancel, Source={x:Static loc:Loc.Instance}}" FontSize="12.5" />
+                        </Border>
+                    </Button>
+                    <Button Classes="row-button" Command="{Binding ConfirmRemoveServerCommand}">
+                        <Border Background="{DynamicResource DangerBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="12,6">
+                            <TextBlock Text="{Binding T.RemoveServerConfirmButton, Source={x:Static loc:Loc.Instance}}" Foreground="White" FontSize="12.5" FontWeight="SemiBold" />
                         </Border>
                     </Button>
                 </StackPanel>

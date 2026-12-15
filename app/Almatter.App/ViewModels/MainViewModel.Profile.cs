@@ -198,7 +198,7 @@ public partial class MainViewModel
         me.FirstName = user.FirstName;
         me.LastName = user.LastName;
         me.Nickname = user.Nickname;
-        SessionStore.Save(_session);
+        SessionStore.Save(_session, makeActive: false);
         OnPropertyChanged(nameof(CurrentUserDisplayName));
         OnPropertyChanged(nameof(CurrentUserInitials));
     }

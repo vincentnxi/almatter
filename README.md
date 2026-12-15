@@ -51,6 +51,9 @@ fraction of that, and to stay usable on older machines.
   Mattermost apps; their order is kept on each device.
 - **Offline outbox** — messages written while disconnected are queued and sent when the
   connection comes back.
+- **Several servers** — add another server from the menu under the team name at the top
+  of the sidebar. Every server stays connected: its notifications, sounds and unread
+  badge arrive while another one is on screen, and each keeps its own cache.
 - **Windows integration** — notifications from the notification area (a message, or a
   reaction someone put on one of yours) — the ones meant for you (mentions, private
   messages, replies in your threads, links to your messages, reactions) marked 🔔, with a
@@ -71,7 +74,7 @@ fraction of that, and to stay usable on older machines.
 
 - Sign-in with **multi-factor authentication or SSO** (GitLab, SAML, Office 365…).
   Only username/e-mail and password work today.
-- Multiple servers or teams at once, calls, boards, playbooks and plugins.
+- Several teams on one server, calls, boards, playbooks and plugins.
 - macOS — see [Other platforms](#other-platforms-en).
 
 ## Install
@@ -336,6 +339,10 @@ rester utilisable sur des machines anciennes.
   autres applications Mattermost ; leur ordre est propre à chaque appareil.
 - **File d'envoi hors ligne** — les messages écrits sans connexion sont mis en attente
   et envoyés au retour de celle-ci.
+- **Plusieurs serveurs** — un autre serveur s'ajoute depuis le menu du nom d'équipe, en
+  haut de la barre latérale. Tous restent connectés : leurs notifications, leurs sons et
+  leur pastille de non-lus arrivent pendant qu'un autre est affiché, et chacun garde son
+  propre cache.
 - **Intégration à Windows** — notifications depuis la zone de notification (un message,
   ou une réaction que quelqu'un a mise sur l'un des vôtres) — celles qui vous sont
   destinées (mentions, messages privés, réponses dans vos fils, liens vers vos messages,
@@ -357,7 +364,7 @@ rester utilisable sur des machines anciennes.
 
 - La connexion avec **double authentification ou SSO** (GitLab, SAML, Office 365…).
   Seuls l'identifiant (ou l'e-mail) et le mot de passe fonctionnent aujourd'hui.
-- Plusieurs serveurs ou équipes à la fois, les appels, Boards, Playbooks et les plugins.
+- Plusieurs équipes sur un même serveur, les appels, Boards, Playbooks et les plugins.
 - macOS — voir [Autres plateformes](#autres-plateformes).
 
 ## Installation

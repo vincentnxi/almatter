@@ -23,5 +23,10 @@ public partial class LoginWindow : Window
     public LoginWindow(LoginViewModel viewModel) : this()
     {
         DataContext = viewModel;
+        // Room for the cancel button under the sign-in one.
+        if (viewModel.IsAddingServer)
+        {
+            Height += 50;
+        }
     }
 }

@@ -18,6 +18,9 @@ public sealed class DesktopNotification
     public required string ChannelId { get; init; }
     public required string PostId { get; init; }
 
+    /// <summary>The saved server it comes from; empty for the one the window shows. A click on another one switches to it first.</summary>
+    public string AccountId { get; init; } = "";
+
     /// <summary>
     /// Aimed at this user — a mention, a private message, a reply in a
     /// thread they started, a link to one of their messages, or a reaction to

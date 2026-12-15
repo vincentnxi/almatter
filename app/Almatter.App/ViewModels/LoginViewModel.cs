@@ -10,7 +10,37 @@ namespace Almatter.App.ViewModels;
 
 public partial class LoginViewModel : ViewModelBase
 {
-    private readonly MattermostService _service = new();
+    private readonly MattermostService _service;
+    private readonly string _accountId;
+
+    /// <summary>For the XAML previewer, and a first sign-in: a new saved server.</summary>
+    public LoginViewModel() : this(SessionStore.NewAccountId(), isAddingServer: false)
+    {
+    }
+
+    /// <summary>
+    /// <paramref name="accountId"/> names the saved server this sign-in is
+    /// for: an existing one signing in again keeps its cache, a new one gets
+    /// a new id. <paramref name="isAddingServer"/> when other servers are
+    /// already saved and the window can be left without signing in.
+    /// </summary>
+    public LoginViewModel(string accountId, bool isAddingServer)
+    {
+        _accountId = accountId;
+        _service = new MattermostService(accountId);
+        IsAddingServer = isAddingServer;
+    }
+
+    /// <summary>Another server is being added: the heading says so, and a cancel button leaves.</summary>
+    public bool IsAddingServer { get; }
+
+    public string Heading => IsAddingServer ? Loc.S.AddServerHeading : Loc.S.LoginHeading;
+
+    /// <summary>Raised when adding a server is given up; the view closes itself.</summary>
+    public event EventHandler? Cancelled;
+
+    [RelayCommand]
+    private void Cancel() => Cancelled?.Invoke(this, EventArgs.Empty);
 
     [ObservableProperty]
     public partial string ServerUrl { get; set; } = "";
@@ -58,6 +88,7 @@ public partial class LoginViewModel : ViewModelBase
         SettingsStore.Save(settings);
         Loc.Instance.SetLanguage(language);
         OnPropertyChanged(nameof(ButtonLabel));
+        OnPropertyChanged(nameof(Heading));
     }
 
     /// <summary>
@@ -99,7 +130,7 @@ public partial class LoginViewModel : ViewModelBase
                 return;
             }
             var (token, user) = await _service.LoginAsync(baseUrl, LoginId.Trim(), Password);
-            LoggedIn?.Invoke(this, new Session(baseUrl, token, user));
+            LoggedIn?.Invoke(this, new Session(baseUrl, token, user) { AccountId = _accountId });
         }
         catch (MattermostServiceException ex)
         {

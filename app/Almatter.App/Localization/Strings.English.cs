@@ -17,6 +17,18 @@ public sealed partial class Strings
         LoginFailed = error => $"Could not sign in: {error}",
         LoginUnencryptedWarning = "This address starts with http://, not https://: your password and your messages would travel unencrypted, readable by anyone on the same network. Try https:// instead. To sign in anyway, click \"Sign in\" again.",
 
+        // ── Servers ──────────────────────────────────────────────────
+        AddServerHeading = "Add a server",
+        LoginCancel = "Cancel",
+        ServersHeader = "Servers",
+        AddServer = "Add a server…",
+        RemoveServer = "Remove this server",
+        RemoveServerConfirm = name => $"Remove {name}? You will be signed out of it, and its cached messages and downloaded files will be deleted from this computer.",
+        RemoveServerConfirmButton = "Remove",
+        ServerSignInAgain = "Sign in again",
+        SwitchServerTip = "Switch server",
+
+
         // ── Sidebar ──────────────────────────────────────────────────
         Search = "Search",
         FavoritesHeader = "FAVORITES",

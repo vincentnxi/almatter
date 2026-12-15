@@ -29,6 +29,23 @@ public sealed partial class Strings
     /// <summary>Shown instead of signing in, the first time, when the server address is plain http.</summary>
     public required string LoginUnencryptedWarning { get; init; }
 
+    // ── Servers ──────────────────────────────────────────────────────
+    /// <summary>The sign-in screen's heading when it adds a server to those already saved.</summary>
+    public required string AddServerHeading { get; init; }
+    public required string LoginCancel { get; init; }
+    /// <summary>The server menu's heading, above the saved servers.</summary>
+    public required string ServersHeader { get; init; }
+    public required string AddServer { get; init; }
+    public required string RemoveServer { get; init; }
+    /// <summary>Asks before a server is removed; gets the server's name.</summary>
+    public required Func<string, string> RemoveServerConfirm { get; init; }
+    public required string RemoveServerConfirmButton { get; init; }
+    /// <summary>Under a saved server whose session the server refused.</summary>
+    public required string ServerSignInAgain { get; init; }
+    /// <summary>Tooltip of the team name at the top of the sidebar, which opens the server menu.</summary>
+    public required string SwitchServerTip { get; init; }
+
+
     // ── Sidebar ──────────────────────────────────────────────────────
     public required string Search { get; init; }
     public required string FavoritesHeader { get; init; }

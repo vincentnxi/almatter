@@ -14,8 +14,25 @@ namespace Almatter.App.Interop;
 /// typed requests/responses and runs the (blocking) native call off the UI
 /// thread.
 /// </summary>
-public sealed class MattermostService
+public sealed class MattermostService(string? accountId = null)
 {
+    /// <summary>
+    /// The saved server every call of this service is for: the core keeps a
+    /// cache, a folder of fetched files and a live connection per account.
+    /// Null only for the calls that need none — the update check, which can
+    /// run before anyone has signed in.
+    /// </summary>
+    public string? AccountId { get; } = accountId;
+
+    /// <summary>
+    /// Deletes everything the core keeps for a server being removed: its
+    /// live connection is stopped, its cache database and fetched files
+    /// deleted. The token must already have been given up.
+    /// </summary>
+    public static async Task RemoveAccountDataAsync(string accountId)
+    {
+        await new MattermostService(accountId).CallAsync<JsonObject>(new JsonObject { ["command"] = "remove_account" });
+    }
     public async Task<(string Token, UserDto User)> LoginAsync(string baseUrl, string loginId, string password)
     {
         var request = new JsonObject
@@ -917,12 +934,17 @@ public sealed class MattermostService
     /// fails while the app shows what it had cached, which looks like a
     /// working app that has stopped receiving anything. Static because every
     /// call in the app goes through a service of its own; the one open window
-    /// listens for all of them.
+    /// listens for all of them. Carries the account the refused token was
+    /// for: with several servers saved, only that one has to sign in again.
     /// </summary>
-    public static event Action? SessionExpired;
+    public static event Action<string?>? SessionExpired;
 
-    private static async Task<TData> CallAsync<TData>(JsonObject request)
+    private async Task<TData> CallAsync<TData>(JsonObject request)
     {
+        if (AccountId is not null)
+        {
+            request["account"] = AccountId;
+        }
         var requestJson = request.ToJsonString();
         var responseJson = await Task.Run(() => NativeCore.Call(requestJson));
 
@@ -936,7 +958,7 @@ public sealed class MattermostService
             var error = envelope.Error ?? "Unknown error from the core.";
             if (CoreErrors.IsSessionExpired(error))
             {
-                SessionExpired?.Invoke();
+                SessionExpired?.Invoke(AccountId);
             }
             throw new MattermostServiceException(CoreErrors.Translate(error));
         }

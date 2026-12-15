@@ -17,6 +17,18 @@ public sealed partial class Strings
         LoginFailed = error => $"Connexion impossible : {error}",
         LoginUnencryptedWarning = "Cette adresse commence par http:// et non https:// : votre mot de passe et vos messages circuleraient en clair, lisibles par quiconque sur le même réseau. Essayez plutôt avec https://. Pour vous connecter malgré tout, cliquez de nouveau sur « Se connecter ».",
 
+        // ── Servers ──────────────────────────────────────────────────
+        AddServerHeading = "Ajouter un serveur",
+        LoginCancel = "Annuler",
+        ServersHeader = "Serveurs",
+        AddServer = "Ajouter un serveur…",
+        RemoveServer = "Retirer ce serveur",
+        RemoveServerConfirm = name => $"Retirer {name} ? Vous en serez déconnecté, et ses messages en cache comme ses fichiers téléchargés seront effacés de cet ordinateur.",
+        RemoveServerConfirmButton = "Retirer",
+        ServerSignInAgain = "Reconnexion nécessaire",
+        SwitchServerTip = "Changer de serveur",
+
+
         // ── Sidebar ──────────────────────────────────────────────────
         Search = "Rechercher",
         FavoritesHeader = "FAVORIS",

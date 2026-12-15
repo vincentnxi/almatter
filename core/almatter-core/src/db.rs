@@ -1878,6 +1878,15 @@ fn forget_old_damaged(path: &Path, now: std::time::SystemTime) {
 fn data_dir() -> &'static (PathBuf, Option<std::io::Error>) {
     static DIR: OnceLock<(PathBuf, Option<std::io::Error>)> = OnceLock::new();
     DIR.get_or_init(|| {
+        // A development build started with ALMATTER_DEV_PROFILE keeps its
+        // data apart from the installed app's (see the app's AppFolders). A
+        // release build never reads the variable.
+        #[cfg(all(debug_assertions, not(test)))]
+        if let Some(profile) = std::env::var_os("ALMATTER_DEV_PROFILE").filter(|p| !p.is_empty()) {
+            let dir = PathBuf::from(profile).join("data");
+            make_private(&dir);
+            return (dir, None);
+        }
         let settled = match directories::ProjectDirs::from("com", "Almatter", "Almatter") {
             // Unit tests share the real app's paths (see `log`); they must not
             // carry its data off.

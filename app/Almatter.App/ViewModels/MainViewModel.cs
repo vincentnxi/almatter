@@ -32,7 +32,7 @@ public partial class MainViewModel : ViewModelBase
     internal static readonly string[] AvatarPalette =
         ["#B0504A", "#A85F1C", "#7F6C1E", "#3B7A4A", "#23797C", "#3E6DB0", "#7E55B8", "#A8467F"];
 
-    private readonly MattermostService _service = new();
+    private readonly MattermostService _service;
     private readonly Session _session;
 
     /// <summary>Every channel (public/private/direct) loaded for the active team, so a click can find any of them by id.</summary>
@@ -828,6 +828,9 @@ public partial class MainViewModel : ViewModelBase
     public string SessionServerUrl => _session.BaseUrl;
     public string SessionLoginId => _session.User.Username;
 
+    /// <summary>The saved server this window shows.</summary>
+    public string AccountId => _session.AccountId;
+
     /// <summary>Own avatar shown at the bottom of the sidebar — same fetch-once-and-cache mechanism as message authors' avatars.</summary>
     [ObservableProperty]
     public partial IBrush? MyAvatarImageBrush { get; set; }
@@ -1184,7 +1187,9 @@ public partial class MainViewModel : ViewModelBase
     public MainViewModel(Session session)
     {
         _session = session;
+        _service = new MattermostService(session.AccountId);
         MattermostService.SessionExpired += OnSessionExpired;
+        AccountHub.Instance.BackgroundUnreadChanged += OnBackgroundUnreadChanged;
         try
         {
             CoreVersion = NativeCore.GetCoreVersion();
@@ -1206,9 +1211,9 @@ public partial class MainViewModel : ViewModelBase
         IsDirectMessagesSectionExpanded = Settings.DirectMessagesExpanded;
         _collapsedImagePosts = [.. Settings.CollapsedImagePostIds];
         _collapsedLinkPreviewPosts = [.. Settings.CollapsedLinkPreviewPostIds];
-        if (!string.IsNullOrEmpty(Settings.LastChannelId))
+        if (Settings.LastChannelFor(session.AccountId) is { Length: > 0 } lastChannelId)
         {
-            _activeChannelId = Settings.LastChannelId;
+            _activeChannelId = lastChannelId;
         }
 
         Loc.Instance.SetLanguage(Settings.Language);
@@ -2135,7 +2140,7 @@ public partial class MainViewModel : ViewModelBase
         }
 
         _activeChannelId = channelId;
-        Settings.LastChannelId = channelId;
+        Settings.RememberLastChannel(_session.AccountId, channelId);
         ReturnToLiveConversation();
         var jumpsBefore = _jumpCount;
         foreach (var item in Channels.Concat(FavoriteChannels))
@@ -3212,10 +3217,19 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private async Task LogOutAsync()
     {
-        await EndSessionAsync();
-        // Not awaited: the sign-in screen shouldn't wait on a server that may
-        // be unreachable — signing out offline still forgets the session here.
-        _ = EndSessionOnServerAsync(_session.BaseUrl, _session.Token);
+        if (SessionStore.LoadAll().Servers.Count > 1)
+        {
+            // Other servers stay: signing out of this one removes it, and its
+            // data goes once the server has been told.
+            await SignOutForRemovalAsync();
+        }
+        else
+        {
+            await EndSessionAsync();
+            // Not awaited: the sign-in screen shouldn't wait on a server that may
+            // be unreachable — signing out offline still forgets the session here.
+            _ = EndSessionOnServerAsync(_session.BaseUrl, _session.Token);
+        }
         LoggedOut?.Invoke(this, EventArgs.Empty);
     }
 
@@ -3246,8 +3260,7 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     private async Task EndSessionAsync()
     {
-        MattermostService.SessionExpired -= OnSessionExpired;
-        StopPollingLoop();
+        Detach();
         try
         {
             await _service.StopWebSocketAsync();
@@ -3257,7 +3270,123 @@ public partial class MainViewModel : ViewModelBase
             // Best-effort — worst case the old connection lingers until it
             // drops on its own; nothing else depends on this succeeding.
         }
-        SessionStore.Clear();
+    }
+
+    /// <summary>
+    /// Lets go of this server without signing out of it — another saved
+    /// server is about to be shown. The polling loop stops and the static
+    /// events let go of this view model (they would otherwise keep it alive,
+    /// with its image caches, for as long as the app runs); the live
+    /// connection stays up, and a <see cref="BackgroundAccount"/> takes over
+    /// its notifications.
+    /// </summary>
+    public void Detach()
+    {
+        MattermostService.SessionExpired -= OnSessionExpired;
+        AccountHub.Instance.BackgroundUnreadChanged -= OnBackgroundUnreadChanged;
+        StopPollingLoop();
+    }
+
+    /// <summary>Every saved server, for the menu on the team's name.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<ServerEntry> Servers => AccountHub.Instance.Servers;
+
+    /// <summary>The server menu is open.</summary>
+    [ObservableProperty]
+    public partial bool IsServerMenuOpen { get; set; }
+
+    /// <summary>A mention or private message waits on another saved server: the team's name carries a green pastille.</summary>
+    public bool OtherServersHaveMentions => AccountHub.Instance.BackgroundMentionCount > 0;
+
+    /// <summary>Only other messages wait on another saved server: a plain dot instead.</summary>
+    public bool OtherServersHaveUnread => !OtherServersHaveMentions && AccountHub.Instance.BackgroundHasUnread;
+
+    /// <summary>Mentions and private messages waiting on the other saved servers, for the taskbar badge.</summary>
+    public int OtherServersMentionCount => AccountHub.Instance.BackgroundMentionCount;
+
+    private void OnBackgroundUnreadChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(OtherServersHaveMentions));
+        OnPropertyChanged(nameof(OtherServersHaveUnread));
+        OnPropertyChanged(nameof(OtherServersMentionCount));
+        UnreadBadgeStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    partial void OnTeamNameChanged(string value) => AccountHub.Instance.SetActiveTeamName(value);
+
+    /// <summary>Another saved server was picked in the menu; the window's code-behind switches to it.</summary>
+    public event EventHandler<ServerEntry>? SwitchServerRequested;
+
+    /// <summary>"Ajouter un serveur…" was picked; the window's code-behind opens the sign-in screen.</summary>
+    public event EventHandler? AddServerRequested;
+
+    /// <summary>"Retirer ce serveur" was confirmed for the server on screen.</summary>
+    public event EventHandler? RemoveServerRequested;
+
+    [RelayCommand]
+    private void ToggleServerMenu() => IsServerMenuOpen = !IsServerMenuOpen;
+
+    [RelayCommand]
+    private void SwitchServer(ServerEntry entry)
+    {
+        IsServerMenuOpen = false;
+        if (!entry.IsActive || entry.NeedsSignIn)
+        {
+            SwitchServerRequested?.Invoke(this, entry);
+        }
+    }
+
+    [RelayCommand]
+    private void AddServer()
+    {
+        IsServerMenuOpen = false;
+        AddServerRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>The question before the server on screen is removed is shown.</summary>
+    [ObservableProperty]
+    public partial bool IsRemoveServerConfirmOpen { get; set; }
+
+    public string RemoveServerQuestion => Loc.S.RemoveServerConfirm(TeamName.Length > 0 ? TeamName : _session.BaseUrl);
+
+    [RelayCommand]
+    private void RemoveServer()
+    {
+        IsServerMenuOpen = false;
+        OnPropertyChanged(nameof(RemoveServerQuestion));
+        IsRemoveServerConfirmOpen = true;
+    }
+
+    [RelayCommand]
+    private void CancelRemoveServer() => IsRemoveServerConfirmOpen = false;
+
+    [RelayCommand]
+    private void ConfirmRemoveServer()
+    {
+        IsRemoveServerConfirmOpen = false;
+        RemoveServerRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Signs out of the server on screen and forgets it, for "Retirer ce
+    /// serveur": everything it left running stops, and the server is told to
+    /// drop the token. Its local data is deleted by whoever removes it from
+    /// the saved servers.
+    /// </summary>
+    public async Task SignOutForRemovalAsync()
+    {
+        await EndSessionAsync();
+        // Awaited, unlike a plain sign-out: the request goes through this
+        // account in the core, and must be done before its data is deleted
+        // (a request after that would open the account again). Not for
+        // long, though: an unreachable server must not hold the removal up.
+        try
+        {
+            await EndSessionOnServerAsync(_session.BaseUrl, _session.Token).WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (TimeoutException)
+        {
+            CrashLogger.Write("logout", "the server did not answer in time; removing the server anyway");
+        }
     }
 
     private int _sessionExpiryHandled;
@@ -3267,8 +3396,13 @@ public partial class MainViewModel : ViewModelBase
     /// the failing call — several calls in flight can all fail at once — so
     /// only the first is acted on, and on the UI thread.
     /// </summary>
-    private void OnSessionExpired()
+    private void OnSessionExpired(string? accountId)
     {
+        // Another saved server's token: the background watcher's to handle.
+        if (accountId != _session.AccountId)
+        {
+            return;
+        }
         if (Interlocked.Exchange(ref _sessionExpiryHandled, 1) == 1)
         {
             return;
@@ -3675,7 +3809,7 @@ public partial class MainViewModel : ViewModelBase
             // the channel and not to the message list has to follow. The
             // header's pin count and the pinned panel kept showing the channel
             // that had just been left, and the next launch reopened that one.
-            Settings.LastChannelId = channelId;
+            Settings.RememberLastChannel(_session.AccountId, channelId);
             IsPinnedPanelOpen = false;
             PinnedMessages.Clear();
             PinnedCount = 0;
@@ -6214,7 +6348,7 @@ public partial class MainViewModel : ViewModelBase
             // session where the user never switched channels would forget
             // what they were reading, and the fallback would silently
             // replace a remembered channel that has genuinely gone away.
-            Settings.LastChannelId = target.Id;
+            Settings.RememberLastChannel(_session.AccountId, target.Id);
             MarkChannelViewed(target.Id);
 
             return await TryPaintMessagesFromCacheAsync(target.Id);
@@ -6308,7 +6442,7 @@ public partial class MainViewModel : ViewModelBase
         ShowActiveChannelName(targetChannel);
         TypingIndicatorText = "";
         _activeChannelId = targetChannelId;
-        Settings.LastChannelId = targetChannelId;
+        Settings.RememberLastChannel(_session.AccountId, targetChannelId);
         MarkChannelViewed(targetChannelId);
 
         var posts = await _service.GetPostsAsync(_session.BaseUrl, _session.Token, targetChannelId);
@@ -8393,7 +8527,7 @@ public partial class MainViewModel : ViewModelBase
         return singleLine.Length > maxLength ? TextTruncation.Head(singleLine, maxLength).TrimEnd() + "…" : singleLine;
     }
 
-    private static string AvatarColorFor(string userId)
+    internal static string AvatarColorFor(string userId)
     {
         var hash = 0;
         foreach (var ch in userId)

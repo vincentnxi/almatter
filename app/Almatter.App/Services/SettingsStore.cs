@@ -9,8 +9,7 @@ namespace Almatter.App.Services;
 internal static class SettingsStore
 {
     private static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Almatter",
+        AppFolders.Local,
         "settings.json");
 
     public static AppSettings Load()

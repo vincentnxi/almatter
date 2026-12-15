@@ -15,9 +15,7 @@ namespace Almatter.App.Services;
 /// </summary>
 internal static class PrivateFolder
 {
-    public static readonly string AppFolder = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Almatter");
+    public static readonly string AppFolder = AppFolders.Local;
 
     /// <summary>Called first thing at startup, before anything writes there. Best effort.</summary>
     public static void Secure()

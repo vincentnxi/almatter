@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using Almatter.App.Services;
 
 namespace Almatter.App.Diagnostics;
 
@@ -11,8 +12,7 @@ namespace Almatter.App.Diagnostics;
 internal static class CrashLogger
 {
     private static readonly string LogPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Almatter",
+        AppFolders.Local,
         "crash.log");
 
     public static void Install()

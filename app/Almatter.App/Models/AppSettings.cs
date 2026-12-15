@@ -296,6 +296,36 @@ public sealed partial class AppSettings : ObservableObject
     [ObservableProperty]
     public partial string LastChannelId { get; set; } = "";
 
+    /// <summary>
+    /// The same, for each saved server: account id → channel id. Mutated in
+    /// place, so <see cref="RememberLastChannel"/> raises the change that gets
+    /// it written. <see cref="LastChannelId"/> stays for a server saved before
+    /// several could be, until it has an entry here.
+    /// </summary>
+    [ObservableProperty]
+    public partial Dictionary<string, string> LastChannelIds { get; set; } = [];
+
+    /// <summary>
+    /// The channel to reopen on <paramref name="accountId"/>. The single
+    /// <see cref="LastChannelId"/> only stands in while no server has an
+    /// entry yet — right after updating, for the one server there was; a
+    /// server added since would otherwise be handed another one's channel.
+    /// </summary>
+    public string LastChannelFor(string accountId) =>
+        LastChannelIds.TryGetValue(accountId, out var channelId) ? channelId
+        : LastChannelIds.Count == 0 ? LastChannelId
+        : "";
+
+    public void RememberLastChannel(string accountId, string channelId)
+    {
+        if (LastChannelIds.TryGetValue(accountId, out var current) && current == channelId)
+        {
+            return;
+        }
+        LastChannelIds[accountId] = channelId;
+        OnPropertyChanged(nameof(LastChannelIds));
+    }
+
     /// <summary>Collapsed/expanded state of the three sidebar sections.</summary>
     [ObservableProperty]
     public partial bool FavoritesExpanded { get; set; } = true;

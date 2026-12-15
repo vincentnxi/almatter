@@ -498,10 +498,22 @@ pub async fn dispatch(request_json: &str) -> String {
     struct Envelope {
         #[serde(default)]
         account: Option<String>,
+        #[serde(default)]
+        command: String,
     }
     let account = match serde_json::from_str::<Envelope>(request_json) {
-        Ok(Envelope { account: Some(id) }) => crate::account::get(&id),
-        Ok(Envelope { account: None }) => crate::account::scratch(),
+        // Handled here rather than as a `Request`: every other command opens
+        // its account first, and this one must not bring a removed account
+        // back to life just to delete it.
+        Ok(Envelope { account: Some(id), command }) if command == "remove_account" => {
+            let removed = crate::account::remove(&id);
+            return match removed {
+                Ok(()) => json!({ "ok": true, "data": {} }).to_string(),
+                Err(e) => json!({ "ok": false, "error": e }).to_string(),
+            };
+        }
+        Ok(Envelope { account: Some(id), .. }) => crate::account::get(&id),
+        Ok(Envelope { account: None, .. }) => crate::account::scratch(),
         Err(e) => Err(format!("invalid request: {e}")),
     };
     match account {

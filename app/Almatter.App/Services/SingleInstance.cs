@@ -247,7 +247,10 @@ internal static class SingleInstance
             session = 0;
         }
 
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{identity}|{session}"));
+        // A development profile is a separate copy of the app: it gets its
+        // own guard, so it can run beside the installed one.
+        var profile = AppFolders.DevProfile is { } dev ? $"|{dev}" : "";
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{identity}|{session}{profile}"));
         return Convert.ToHexString(hash, 0, 8);
     }
 
