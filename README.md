@@ -22,7 +22,7 @@ desktop app is an Electron wrapper that routinely uses 500–600 MB of memory; A
 aims to do the everyday work — reading, writing, threads, search, notifications — in a
 fraction of that, and to stay usable on older machines.
 
-> **Status: early pre-release (0.29.2).** It is used daily, but expect rough edges.
+> **Status: early pre-release (0.30.0).** It is used daily, but expect rough edges.
 > Runs on **Windows** and, since 0.29.0, on **Linux** (AppImage).
 > The interface is available **in English and French**, switchable in the settings.
 
@@ -38,7 +38,7 @@ fraction of that, and to stay usable on older machines.
   messages, a channel's member list, its header and bookmarks, and a panel listing the
   files shared in it.
 - **Attachments** — attach files, drag them onto the window, or paste images and files
-  straight into the composer. Pasting from a web page keeps its links, and so does copying message text. A selection runs across all the paragraphs, lists and code of a message, word by word after a double click.
+  straight into the composer, with a progress bar while they upload. Pasting from a web page keeps its links, and so does copying message text. A selection runs across all the paragraphs, lists and code of a message, word by word after a double click.
 - **Pictures** — a message's pictures can be folded away, GIFs play on a click (one at a
   time), and a picture whose address is in the text (such as a Giphy GIF) shows under it.
 - **Link previews**, each one foldable, with a setting to turn them all off.
@@ -54,13 +54,13 @@ fraction of that, and to stay usable on older machines.
 - **Windows integration** — notifications from the notification area (a message, or a
   reaction someone put on one of yours) — the ones meant for you (mentions, private
   messages, replies in your threads, links to your messages, reactions) marked 🔔, with a
-  green @ or speech-bubble badge on the sender's picture, and the only ones that make a sound, unless you ask for a sound on every message, and no notification at all while your status is "do not disturb" — an unread badge on the taskbar icon, a title bar that
+  green @ or speech-bubble badge on the sender's picture, and the only ones that make a sound (the system's or one of six of Almatter's own), unless you ask for a sound on every message, and no notification at all while your status is "do not disturb" — an unread badge on the taskbar icon, a title bar that
   follows the theme.
 - **Linux integration** — the same notifications (marks, badge, sound, click to open the
   message) through the desktop's notification service, the session kept in the desktop's
   keyring, colour emoji.
 - **Appearance** — light and dark themes (or follow Windows), six accent colours, a
-  reduced-contrast mode, nine named colour themes (Aube and Crépuscule on a gradient, Salon in
+  reduced-contrast mode, ten named colour themes (Aube and Crépuscule on a gradient, Salon in
   slate greys, light or dark, Nord, Escale in navy and tangerine, Cardamome, Automne in warm fog greys with a rust, gold or moss accent, Papier in warm paper and stone greys, Graphite, light with a dark sidebar or dark, Sapin in pine greens and copper, light with a pine sidebar or dark), message text size set to the half point, a choice
   between the official client's Open Sans, Lato and the system UI font, and between the
   system's emoji and Twemoji. A "new" line marks where the unread messages start, and
@@ -303,7 +303,7 @@ de mémoire. Almatter vise à assurer l'usage quotidien — lire, écrire, suivr
 chercher, recevoir les notifications — pour une fraction de cette consommation, et à
 rester utilisable sur des machines anciennes.
 
-> **État : préversion (0.29.2).** Utilisé au quotidien, mais tout n'est pas encore poli.
+> **État : préversion (0.30.0).** Utilisé au quotidien, mais tout n'est pas encore poli.
 > Fonctionne sous **Windows** et, depuis la 0.29.0, sous **Linux** (AppImage).
 > L'interface est disponible **en français et en anglais**, au choix dans les réglages.
 
@@ -322,7 +322,7 @@ rester utilisable sur des machines anciennes.
   d'un canal, son en-tête et ses signets, et un panneau des fichiers qui y ont été
   partagés.
 - **Pièces jointes** — joindre des fichiers, les glisser sur la fenêtre, ou coller
-  directement images et fichiers dans la zone de saisie. Un texte collé depuis une page web garde ses liens, de même qu'un texte copié depuis un message. Une sélection traverse tous les paragraphes, listes et blocs de code d'un message, mot par mot après un double-clic.
+  directement images et fichiers dans la zone de saisie, avec une barre de progression pendant leur envoi. Un texte collé depuis une page web garde ses liens, de même qu'un texte copié depuis un message. Une sélection traverse tous les paragraphes, listes et blocs de code d'un message, mot par mot après un double-clic.
 - **Images** — les images d'un message peuvent être repliées, les GIF s'animent d'un clic
   (un seul à la fois), et une image dont l'adresse figure dans le texte (un GIF Giphy,
   par exemple) s'affiche en dessous.
@@ -339,16 +339,16 @@ rester utilisable sur des machines anciennes.
 - **Intégration à Windows** — notifications depuis la zone de notification (un message,
   ou une réaction que quelqu'un a mise sur l'un des vôtres) — celles qui vous sont
   destinées (mentions, messages privés, réponses dans vos fils, liens vers vos messages,
-  réactions) marquées 🔔, avec une pastille verte @ ou bulle sur la photo de l'auteur, et seules à faire du bruit, sauf si vous demandez un son pour tous les messages, et aucune quand votre statut est « Ne pas déranger » —, pastille de non-lus sur l'icône de
+  réactions) marquées 🔔, avec une pastille verte @ ou bulle sur la photo de l'auteur, et seules à faire du bruit (le son du système ou l'un des six d'Almatter), sauf si vous demandez un son pour tous les messages, et aucune quand votre statut est « Ne pas déranger » —, pastille de non-lus sur l'icône de
   la barre des tâches, barre de titre assortie au thème.
 - **Intégration à Linux** — les mêmes notifications (marques, pastille, son, clic qui
   ouvre le message) par le service de notifications du bureau, la session gardée dans le
   trousseau du bureau, les émojis en couleur.
 - **Apparence** — thèmes clair et sombre (ou celui de Windows), six couleurs
-  d'accentuation, mode contraste réduit, neuf thèmes de couleurs (Aube et Crépuscule en
+  d'accentuation, mode contraste réduit, dix thèmes de couleurs (Aube et Crépuscule en
   dégradé, Salon en gris ardoise, clair ou sombre, Nord, Escale en bleu marine et mandarine, Cardamome, Automne en gris chauds de brume avec un accent rouille, or ou mousse, Papier en gris chauds de papier et de pierre, Graphite, clair à colonne sombre ou sombre, Sapin en vert sapin et cuivre, clair à colonne vert sapin ou sombre), taille du texte des
   messages réglable au demi-point, choix entre Open Sans (la police du client officiel),
-  Lato et la police système, entre les émojis du système et Twemoji, et six teintes pour l'icône de l'application, reprises dans les notifications. Une ligne
+  Lato et la police système, entre les émojis du système et Twemoji. Une ligne
   « nouveau » marque le début des messages non lus, et les messages qui vous mentionnent
   ressortent. Les réglages s'ouvrent dans une fenêtre à part, où vous pouvez aussi
   changer vos prénom, nom et surnom.
