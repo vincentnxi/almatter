@@ -103,6 +103,8 @@ public sealed partial class Strings
     public required string Close { get; init; }
     public required string Save { get; init; }
     public required string AttachFile { get; init; }
+    /// <summary>On an attachment chip once every byte is sent, while the server finishes with the file.</summary>
+    public required string UploadFinishing { get; init; }
     public required string AttachFilesDialogTitle { get; init; }
     public required string InsertEmoji { get; init; }
     public required string Formatting { get; init; }

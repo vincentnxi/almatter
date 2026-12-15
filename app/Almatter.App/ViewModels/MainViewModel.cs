@@ -2569,21 +2569,19 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>How often a running upload's progress is asked of the core.</summary>
     private static readonly TimeSpan UploadProgressInterval = TimeSpan.FromMilliseconds(150);
 
-    /// <summary>The furthest the bar goes before the server confirms the upload (see <see cref="UploadWithProgressAsync"/>).</summary>
-    private const double UploadProgressCap = 0.95;
-
     /// <summary>
     /// Uploads one file under an id of its own, asking the core how far it
     /// has got every <see cref="UploadProgressInterval"/> while it runs (the
     /// core can't call back, see upload_progress.rs).
     ///
-    /// The core counts the bytes handed to the connection, and Windows keeps
-    /// a reserve of them before they are really on the wire: measured
-    /// 2026-12-15 against a slow local server, the count ran up to 1.3 MB
-    /// ahead of what had arrived, and reached the end seconds before the
-    /// server did. So the bar stops at <see cref="UploadProgressCap"/> until
-    /// the server answers, never showing "done" early; that wait also covers
-    /// the server finishing with the file (thumbnails for an image).
+    /// The bar shows the share of the file handed to the network. Once all of
+    /// it is, the chip says "Finalisation…" until the server answers (see
+    /// <see cref="PendingAttachmentItem.IsFinishing"/>): measured on the
+    /// user's server on 2026-12-15, the bytes left in 0.1 s and the server
+    /// took 4 s more on its own, a time the bar used to spend frozen. On a
+    /// slow connection the operating system still holds some bytes when the
+    /// count is complete (up to 1.3 MB against a slow local server), so the
+    /// word is "finishing", not "processing": it covers both.
     /// </summary>
     private async Task<bool> UploadWithProgressAsync(string channelId, PendingAttachmentItem item)
     {
@@ -2599,7 +2597,12 @@ public partial class MainViewModel : ViewModelBase
                 {
                     if (await _service.GetUploadProgressAsync(uploadId) is { Total: > 0 } progress)
                     {
-                        item.Progress = Math.Min(UploadProgressCap, (double)progress.Sent / progress.Total);
+                        item.Progress = Math.Min(1, (double)progress.Sent / progress.Total);
+                        if (progress.Sent >= progress.Total && !item.IsFinishing)
+                        {
+                            item.IsBarAnimated = !Settings.PerformanceMode;
+                            item.IsFinishing = true;
+                        }
                     }
                 }
                 catch (MattermostServiceException)
@@ -2619,6 +2622,8 @@ public partial class MainViewModel : ViewModelBase
         finally
         {
             item.IsUploading = false;
+            item.IsFinishing = false;
+            item.IsBarAnimated = false;
         }
     }
 

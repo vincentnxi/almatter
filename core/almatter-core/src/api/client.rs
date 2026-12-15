@@ -740,14 +740,24 @@ impl MattermostClient {
         bytes: Vec<u8>,
         sent: Option<Arc<std::sync::atomic::AtomicU64>>,
     ) -> Result<FileInfo, ApiError> {
+        // Timings for the log line below: when the HTTP client took the first
+        // and the last chunk, in ms since the start (u64::MAX until then).
+        let started = std::time::Instant::now();
+        let size = bytes.len();
+        let first_taken = Arc::new(std::sync::atomic::AtomicU64::new(u64::MAX));
+        let last_taken = Arc::new(std::sync::atomic::AtomicU64::new(u64::MAX));
+        let tracked = sent.is_some();
         let part = match sent {
             None => reqwest::multipart::Part::bytes(bytes),
             Some(sent) => {
                 let total = bytes.len() as u64;
+                let (first_shared, last_shared) = (Arc::clone(&first_taken), Arc::clone(&last_taken));
                 // One chunk copied out at a time, so the file is never held
                 // twice in memory.
                 let chunks = futures_util::stream::unfold((bytes, 0usize), move |(bytes, offset)| {
                     let sent = Arc::clone(&sent);
+                    let first_taken = Arc::clone(&first_shared);
+                    let last_taken = Arc::clone(&last_shared);
                     async move {
                         if offset >= bytes.len() {
                             return None;
@@ -755,6 +765,13 @@ impl MattermostClient {
                         let end = (offset + UPLOAD_CHUNK).min(bytes.len());
                         let chunk = bytes[offset..end].to_vec();
                         sent.fetch_add(chunk.len() as u64, std::sync::atomic::Ordering::Relaxed);
+                        let now = started.elapsed().as_millis() as u64;
+                        if offset == 0 {
+                            first_taken.store(now, std::sync::atomic::Ordering::Relaxed);
+                        }
+                        if end == bytes.len() {
+                            last_taken.store(now, std::sync::atomic::Ordering::Relaxed);
+                        }
                         Some((Ok::<_, std::io::Error>(chunk), (bytes, end)))
                     }
                 });
@@ -771,6 +788,25 @@ impl MattermostClient {
             req = req.bearer_auth(token);
         }
         let resp = req.send().await?;
+        if tracked {
+            // Says where an upload's time goes, to tell a slow network from a
+            // server slow to finish with the file. No name, no address.
+            let ms = |a: &std::sync::atomic::AtomicU64| match a.load(std::sync::atomic::Ordering::Relaxed) {
+                u64::MAX => "never".to_string(),
+                v => format!("{v} ms"),
+            };
+            crate::db::log(
+                "upload",
+                &format!(
+                    "{size} bytes over {:?}: first chunk taken {}, last {}, server answered {} after {} ms",
+                    resp.version(),
+                    ms(&first_taken),
+                    ms(&last_taken),
+                    resp.status().as_u16(),
+                    started.elapsed().as_millis()
+                ),
+            );
+        }
         if !resp.status().is_success() {
             let status = resp.status().as_u16();
             let body = resp.text().await.unwrap_or_default();

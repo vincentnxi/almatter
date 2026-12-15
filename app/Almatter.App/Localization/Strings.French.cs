@@ -83,6 +83,7 @@ public sealed partial class Strings
         Close = "Fermer",
         Save = "Enregistrer",
         AttachFile = "Joindre un fichier",
+        UploadFinishing = "Finalisation…",
         AttachFilesDialogTitle = "Joindre un ou plusieurs fichiers",
         InsertEmoji = "Insérer un émoji",
         Formatting = "Mise en forme",

@@ -38,13 +38,28 @@ public sealed partial class PendingAttachmentItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(ProgressText))]
     public partial bool IsUploading { get; set; }
 
+    /// <summary>
+    /// Every byte handed to the network, the server not done yet: it stores
+    /// the file and, for an image, draws its thumbnail and preview, which
+    /// took 4 s for a 3.8 MB screenshot on the user's server (2026-12-15)
+    /// while the bytes themselves left in 0.1 s. The chip says so instead
+    /// of sitting still at the end of its bar.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProgressText))]
+    public partial bool IsFinishing { get; set; }
+
+    /// <summary>The bar sweeps back and forth while finishing, unless performance mode is on: then it just stays full.</summary>
+    [ObservableProperty]
+    public partial bool IsBarAnimated { get; set; }
+
     /// <summary>From 0 to 1: the share of the file sent.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ProgressText))]
     public partial double Progress { get; set; }
 
-    /// <summary>"42 %" while uploading (French puts a narrow no-break space before the sign, English none), empty otherwise.</summary>
-    public string ProgressText => IsUploading ? Percent((int)(Progress * 100)) : "";
+    /// <summary>"42 %" while uploading (French puts a narrow no-break space before the sign, English none), "Finalisation…" once every byte is sent, empty otherwise.</summary>
+    public string ProgressText => !IsUploading ? "" : IsFinishing ? Localization.Loc.S.UploadFinishing : Percent((int)(Progress * 100));
 
     private static readonly string NarrowNoBreakSpace = ((char)0x202F).ToString();
 

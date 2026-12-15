@@ -1643,7 +1643,8 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="models:PendingAttachmentItem">
                                 <!-- While the file uploads: its percentage, and a bar along the
-                                     chip's bottom edge, clipped to its rounded corners. -->
+                                     chip's bottom edge, clipped to its rounded corners; then
+                                     "Finalisation…" and a sweeping bar until the server is done. -->
                                 <Border Background="{DynamicResource BgPanelBrush}" CornerRadius="{DynamicResource RowRadiusValue}" ClipToBounds="True" Margin="0,0,6,6">
                                     <Grid>
                                         <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,4">
@@ -1659,7 +1660,7 @@
                                                 </Canvas>
                                             </Button>
                                         </StackPanel>
-                                        <ProgressBar IsVisible="{Binding IsUploading}" Minimum="0" Maximum="1" Value="{Binding Progress}"
+                                        <ProgressBar IsVisible="{Binding IsUploading}" IsIndeterminate="{Binding IsBarAnimated}" Minimum="0" Maximum="1" Value="{Binding Progress}"
                                                      VerticalAlignment="Bottom" Height="2" MinHeight="0" MinWidth="0" CornerRadius="0"
                                                      Background="Transparent" Foreground="{DynamicResource AccentBrush}" />
                                     </Grid>
@@ -2081,7 +2082,8 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="models:PendingAttachmentItem">
                                     <!-- While the file uploads: its percentage, and a bar along the
-                                         chip's bottom edge, clipped to its rounded corners. -->
+                                         chip's bottom edge, clipped to its rounded corners; then
+                                         "Finalisation…" and a sweeping bar until the server is done. -->
                                     <Border Background="{DynamicResource BgPanelBrush}" CornerRadius="{DynamicResource RowRadiusValue}" ClipToBounds="True" Margin="0,0,6,6">
                                         <Grid>
                                             <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,4">
@@ -2097,7 +2099,7 @@
                                                     </Canvas>
                                                 </Button>
                                             </StackPanel>
-                                            <ProgressBar IsVisible="{Binding IsUploading}" Minimum="0" Maximum="1" Value="{Binding Progress}"
+                                            <ProgressBar IsVisible="{Binding IsUploading}" IsIndeterminate="{Binding IsBarAnimated}" Minimum="0" Maximum="1" Value="{Binding Progress}"
                                                          VerticalAlignment="Bottom" Height="2" MinHeight="0" MinWidth="0" CornerRadius="0"
                                                          Background="Transparent" Foreground="{DynamicResource AccentBrush}" />
                                         </Grid>
