@@ -81,9 +81,6 @@ internal sealed class LinuxDesktopNotifier : IDesktopNotifier
         Enqueue(() => ShowAsync(notification, picture));
     }
 
-    /// <summary>The tint's logo comes from <see cref="NotificationIdentity.IconPath"/> at each notification; nothing to redraw here.</summary>
-    public void SetIcon(string? iconPath) { }
-
     private void Enqueue(Func<Task> work)
     {
         lock (_lock)

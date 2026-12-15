@@ -43,7 +43,6 @@ public partial class SettingsWindow : Window
         _vm = vm;
         DataContext = vm;
         ThemeResources.Apply(this, vm.Settings);
-        Icon = Services.AppIcon.ForWindows(vm.Settings.AppIconTint);
 
         // A size the user chose by hand wins; until there is one, the window
         // is as tall as its tallest page, so none of them needs a scroll bar.

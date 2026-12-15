@@ -85,26 +85,28 @@ Source: "publish\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion r
 ; Sans OFL requires its text to travel with the font).
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion
-; The picture the shortcuts show, a copy of the blue logo to start with.
-; Almatter rewrites it in the tint chosen in its settings (Services/AppIcon.cs),
-; so it is only laid down when missing: an update must not undo the choice.
-Source: "..\app\Almatter.App\Assets\almatter-logo.ico"; DestDir: "{app}"; DestName: "almatter-icon.ico"; Flags: onlyifdoesntexist
+; Versions 0.21 to 0.29.2 let the user tint the logo and pointed the
+; shortcuts at almatter-icon.ico, rewritten in that tint. The shortcuts now
+; take the executable's icon, but a taskbar pin made back then still points
+; at the file and would go blank without it: it stays, put back to the plain
+; logo.
+Source: "..\app\Almatter.App\Assets\almatter-logo.ico"; DestDir: "{app}"; DestName: "almatter-icon.ico"; Flags: ignoreversion
 
 [Icons]
-; Pointed at almatter-icon.ico rather than at the executable, whose built-in
-; icon can't change once installed. The AppUserModelID is the one the app
-; takes at startup (Services/NotificationIdentity.cs): without it on the
-; shortcut, a pinned Almatter and its open window would be two taskbar buttons.
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\almatter-icon.ico"; AppUserModelID: "{#AppUserModelId}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\almatter-icon.ico"; AppUserModelID: "{#AppUserModelId}"; Tasks: desktopicon
+; The AppUserModelID is the one the app takes at startup
+; (Services/NotificationIdentity.cs): without it on the shortcut, a pinned
+; Almatter and its open window would be two taskbar buttons.
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExeName}"; AppUserModelID: "{#AppUserModelId}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; AppUserModelID: "{#AppUserModelId}"; Tasks: desktopicon
 
 [Registry]
-; Name shown on notifications. The app adds the logo in the chosen tint
-; (IconUri) at startup; the whole key goes with the uninstall.
+; Name shown on notifications. The app adds the logo (IconUri) at startup;
+; the whole key goes with the uninstall.
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\{#AppUserModelId}"; ValueType: string; ValueName: "DisplayName"; ValueData: "{#AppName}"; Flags: uninsdeletekey
 
 [UninstallDelete]
-; Left behind only if Almatter was stopped halfway through rewriting the icon.
+; Left behind only if version 0.29.2 or older was stopped halfway through
+; rewriting the icon.
 Type: files; Name: "{app}\almatter-icon.ico.new"
 
 [Run]

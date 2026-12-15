@@ -119,8 +119,9 @@ if ($previous) {
     }
 }
 
-# Shortcuts show almatter-icon.ico, which the app rewrites in the tint picked
-# in its settings; a later install must leave that file alone.
+# Shortcuts take the executable's icon. almatter-icon.ico stays for taskbar
+# pins made by 0.21 to 0.29.2, which point at it; an install puts it back to
+# the plain logo, whatever tint an older version had written there.
 $iconFile = "$app\almatter-icon.ico"
 $startShortcut = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Almatter.lnk"
 Write-Report "almatter-icon.ico installed: $(Test-Path $iconFile)"
@@ -131,13 +132,13 @@ else {
     Write-Report 'Start menu shortcut: MISSING'
 }
 if (Test-Path $iconFile) {
-    # Stands in for the app having written another tint.
+    $plain = (Get-FileHash $iconFile).Hash
+    # Stands in for an older version having written another tint.
     [IO.File]::AppendAllText($iconFile, 'x')
-    $before = (Get-FileHash $iconFile).Hash
     $process = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', "/LOG=$results\setup-again.log" -PassThru
     $null = $process.Handle
     $process.WaitForExit()
-    Write-Report "Second install exit code: $($process.ExitCode); chosen icon kept: $((Get-FileHash $iconFile).Hash -eq $before)"
+    Write-Report "Second install exit code: $($process.ExitCode); plain icon restored: $((Get-FileHash $iconFile).Hash -eq $plain)"
     Get-Process Almatter -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 
