@@ -190,8 +190,10 @@ inconnue sont refusés par l'API, les aperçus de liens et le WebSocket.
   « Coller » du clic droit passent par l'événement `TextBox.PastingFromClipboard` d'Avalonia,
   donc par le même traitement (pièces jointes, liens). Vérifié sous Windows le 2026-12-15 avec
   une sonde. Le collage au clic milieu de Linux vient de la sélection primaire, pas du
-  presse-papiers : il est laissé à la `TextBox`. **Encore à tester** sous Linux : clic droit ›
-  Coller d'une capture d'écran, et clic milieu qui colle toujours le texte sélectionné.
+  presse-papiers : il est laissé à la `TextBox`. Vérifié sur Debian 13 (GNOME, AppImage de
+  `master`) le 2026-12-15 : capture d'écran collée par clic droit › Coller et par Maj+Inser,
+  deux fichiers copiés dans Fichiers collés par clic droit et envoyés ensemble, clic milieu
+  qui colle toujours le mot sélectionné en texte, et barre de progression des envois.
 - **Décodage des images d'aperçu de lien** (`ViewModels/CardImageDecoder.cs`) : SkiaSharp,
   livré avec Avalonia sur les trois OS.
 - **Suivi du thème clair/sombre du système** (`Services/SystemTheme.cs`) : passe par
