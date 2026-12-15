@@ -426,6 +426,8 @@ public partial class MainWindow : Window
         ComposerButtonsAlignment.Attach(ThreadComposerBox, ThreadComposerButtons);
         ComposerBox.AddHandler(KeyDownEvent, OnComposerKeyDown, RoutingStrategies.Tunnel);
         ThreadComposerBox.AddHandler(KeyDownEvent, OnThreadComposerKeyDown, RoutingStrategies.Tunnel);
+        ComposerBox.PastingFromClipboard += OnComposerPasting;
+        ThreadComposerBox.PastingFromClipboard += OnComposerPasting;
         SearchBox.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
         SidebarFilterBox.AddHandler(KeyDownEvent, OnSidebarFilterKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnWindowShortcutKeyDown, RoutingStrategies.Tunnel);
@@ -782,11 +784,6 @@ public partial class MainWindow : Window
     /// <summary>Enter sends the message; Shift+Enter inserts a newline like every other chat client.</summary>
     private void OnComposerKeyDown(object? sender, KeyEventArgs e)
     {
-        if (TryHandleLinkAwarePaste(e, sender as TextBox))
-        {
-            return;
-        }
-
         if (DataContext is not MainViewModel vm)
         {
             return;
@@ -824,11 +821,6 @@ public partial class MainWindow : Window
 
     private void OnThreadComposerKeyDown(object? sender, KeyEventArgs e)
     {
-        if (TryHandleLinkAwarePaste(e, sender as TextBox))
-        {
-            return;
-        }
-
         if (DataContext is not MainViewModel vm)
         {
             return;
@@ -927,33 +919,39 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// A plain Ctrl+V paste only ever gets the clipboard's plain-text slot,
-    /// but copying a hyperlinked phrase (e.g. "click here" from a web page
-    /// or an email) commonly puts just that visible text there — the actual
-    /// URL only exists in the clipboard's HTML slot, as the anchor's href,
-    /// and would otherwise be silently lost, needing a second paste-and-
-    /// send just for the link. This recovers it: if the clipboard's HTML
-    /// content has a link, this pastes Markdown "[text](url)" instead of
-    /// just "text" (or the bare url if the two are already the same) —
-    /// Mattermost renders that as just "text", clickable, same as the
-    /// original. Anything without a link in it pastes exactly as before —
-    /// this only ever adds information, never removes any.
+    /// Set while <see cref="PasteKeepingLinksAsync"/> hands a plain-text
+    /// paste back to the TextBox, so <see cref="OnComposerPasting"/> lets
+    /// that one through. TextBox.Paste raises PastingFromClipboard before it
+    /// returns (checked 2026-12-15), so a flag around the call is enough.
     /// </summary>
-    private bool TryHandleLinkAwarePaste(KeyEventArgs e, TextBox? textBox)
-    {
-        if (textBox is null || e.Key != Key.V || e.KeyModifiers != KeyModifiers.Control || Clipboard is not { } clipboard)
-        {
-            return false;
-        }
+    private bool _builtInPasteAllowed;
 
-        // Avalonia's clipboard is asynchronous, and whether the key press is
-        // handled has to be decided now, before anything can be read. So every
-        // Ctrl+V is taken over here, and the paste finishes a moment later:
-        // with the link recovered when there is one, and as the TextBox's
-        // own ordinary paste when there isn't.
+    /// <summary>
+    /// Every paste into a composer — Ctrl+V, Shift+Insert and the right-click
+    /// menu's Paste all go through TextBox.Paste, which raises this first —
+    /// is taken over here: files or an image become attachments, and text
+    /// keeps its links (see <see cref="PasteKeepingLinksAsync"/>). Until
+    /// 0.29.2 only Ctrl+V was caught, so the menu and Shift+Insert pasted
+    /// nothing at all from a screenshot or from files copied in the explorer.
+    ///
+    /// Avalonia's clipboard is asynchronous, and whether the paste is handled
+    /// has to be decided now, before anything can be read. So every paste is
+    /// taken over, and it finishes a moment later.
+    ///
+    /// A middle-click paste on Linux comes from the primary selection, not
+    /// the clipboard: that one is left to the TextBox, as before.
+    /// </summary>
+    private void OnComposerPasting(object? sender, RoutedEventArgs e)
+    {
+        if (_builtInPasteAllowed
+            || sender is not TextBox textBox
+            || e is not PastingFromClipboardEventArgs { Clipboard: { } clipboard }
+            || !ReferenceEquals(clipboard, Clipboard))
+        {
+            return;
+        }
         e.Handled = true;
         _ = PasteAsync(clipboard, textBox);
-        return true;
     }
 
     /// <summary>
@@ -1117,7 +1115,20 @@ public partial class MainWindow : Window
         vm.NoteDroppedFiles(paths, IsOverOpenThread(e));
     }
 
-    private static async Task PasteKeepingLinksAsync(Avalonia.Input.Platform.IClipboard clipboard, TextBox textBox)
+    /// <summary>
+    /// A plain paste only ever gets the clipboard's plain-text slot, but
+    /// copying a hyperlinked phrase (e.g. "click here" from a web page or an
+    /// email) commonly puts just that visible text there — the actual URL
+    /// only exists in the clipboard's HTML slot, as the anchor's href, and
+    /// would otherwise be silently lost, needing a second paste-and-send
+    /// just for the link. This recovers it: if the clipboard's HTML content
+    /// has a link, this pastes Markdown "[text](url)" instead of just "text"
+    /// (or the bare url if the two are already the same) — Mattermost
+    /// renders that as just "text", clickable, same as the original.
+    /// Anything without a link in it is the TextBox's own ordinary paste —
+    /// this only ever adds information, never removes any.
+    /// </summary>
+    private async Task PasteKeepingLinksAsync(Avalonia.Input.Platform.IClipboard clipboard, TextBox textBox)
     {
         string? withLinks = null;
         try
@@ -1133,7 +1144,15 @@ public partial class MainWindow : Window
 
         if (withLinks is null)
         {
-            textBox.Paste();
+            _builtInPasteAllowed = true;
+            try
+            {
+                textBox.Paste();
+            }
+            finally
+            {
+                _builtInPasteAllowed = false;
+            }
             return;
         }
         InsertTextAtCaret(textBox, withLinks);

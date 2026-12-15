@@ -187,6 +187,12 @@ inconnue sont refusés par l'API, les aperçus de liens et le WebSocket.
   (`MainWindow.axaml.cs`) fonctionne aussi, avec un ou deux fichiers. **Encore à tester** :
   Dolphin/KDE, Finder/macOS, et la règle « image sans texte = image collée » (pour qu'un
   copier depuis Word/Excel reste du texte) avec LibreOffice.
+- **Toutes les façons de coller** (`MainWindow.OnComposerPasting`) : Ctrl+V, Maj+Inser et
+  « Coller » du clic droit passent par l'événement `TextBox.PastingFromClipboard` d'Avalonia,
+  donc par le même traitement (pièces jointes, liens). Vérifié sous Windows le 2026-12-15 avec
+  une sonde. Le collage au clic milieu de Linux vient de la sélection primaire, pas du
+  presse-papiers : il est laissé à la `TextBox`. **Encore à tester** sous Linux : clic droit ›
+  Coller d'une capture d'écran, et clic milieu qui colle toujours le texte sélectionné.
 - **Décodage des images d'aperçu de lien** (`ViewModels/CardImageDecoder.cs`) : SkiaSharp,
   livré avec Avalonia sur les trois OS.
 - **Suivi du thème clair/sombre du système** (`Services/SystemTheme.cs`) : passe par
