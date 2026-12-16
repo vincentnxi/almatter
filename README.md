@@ -22,7 +22,7 @@ desktop app is an Electron wrapper that routinely uses 500–600 MB of memory; A
 aims to do the everyday work — reading, writing, threads, search, notifications — in a
 fraction of that, and to stay usable on older machines.
 
-> **Status: early pre-release (0.31.1).** It is used daily, but expect rough edges.
+> **Status: early pre-release (0.31.2).** It is used daily, but expect rough edges.
 > Runs on **Windows** and, since 0.29.0, on **Linux** (AppImage).
 > The interface is available **in English and French**, switchable in the settings.
 
@@ -34,7 +34,7 @@ fraction of that, and to stay usable on older machines.
 - **Real-time updates** over WebSocket: new messages, edits, reactions, typing indicators,
   presence, and read state synced with your other devices.
 - **Messaging** — Markdown rendering with a formatting toolbar, edit and delete, threads
-  in a side panel, reactions and an emoji picker, `@mentions` with autocomplete, pinned
+  in a side panel (opened from the reply button or, as an option, a click on the message), reactions and an emoji picker, `@mentions` with autocomplete, pinned
   messages, a channel's member list, its header and bookmarks, and a panel listing the
   files shared in it.
 - **Attachments** — attach files, drag them onto the window, or paste images and files
@@ -306,7 +306,7 @@ de mémoire. Almatter vise à assurer l'usage quotidien — lire, écrire, suivr
 chercher, recevoir les notifications — pour une fraction de cette consommation, et à
 rester utilisable sur des machines anciennes.
 
-> **État : préversion (0.31.1).** Utilisé au quotidien, mais tout n'est pas encore poli.
+> **État : préversion (0.31.2).** Utilisé au quotidien, mais tout n'est pas encore poli.
 > Fonctionne sous **Windows** et, depuis la 0.29.0, sous **Linux** (AppImage).
 > L'interface est disponible **en français et en anglais**, au choix dans les réglages.
 
@@ -320,7 +320,7 @@ rester utilisable sur des machines anciennes.
   réactions, indicateur de saisie, présence, et état de lecture synchronisé avec vos
   autres appareils.
 - **Messagerie** — rendu Markdown avec barre de mise en forme, modification et
-  suppression, fils de discussion dans un panneau latéral, réactions et sélecteur
+  suppression, fils de discussion dans un panneau latéral (ouverts par le bouton de réponse ou, en option, d'un clic sur le message), réactions et sélecteur
   d'émojis, `@mentions` avec autocomplétion, messages épinglés, liste des membres
   d'un canal, son en-tête et ses signets, et un panneau des fichiers qui y ont été
   partagés.
