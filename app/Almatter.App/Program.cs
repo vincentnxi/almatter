@@ -48,6 +48,9 @@ sealed class Program
         => AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .With(new Win32PlatformOptions { RenderingMode = [RenderingMode()] })
+            // Linux: dead keys (^, ¨) type nothing while bridged to IBus or
+            // Fcitx; the bridge is kept only where it is needed (see there).
+            .With(new X11PlatformOptions { EnableIme = LinuxInputMethod.UseBridge() })
 #if DEBUG
             .WithDeveloperTools()
 #endif
