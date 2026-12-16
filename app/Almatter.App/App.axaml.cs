@@ -58,6 +58,11 @@ public partial class App : Application
         {
             return;
         }
+        if (window is MainWindow main)
+        {
+            main.BringBack();
+            return;
+        }
         if (!window.IsVisible)
         {
             window.Show();

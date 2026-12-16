@@ -106,6 +106,10 @@ public partial class MainWindow : Window
         {
             if (e.Property == WindowStateProperty)
             {
+                if (WindowState != WindowState.Minimized)
+                {
+                    _stateBeforeMinimise = WindowState;
+                }
                 RefreshForegroundState();
             }
         };
@@ -1140,6 +1144,28 @@ public partial class MainWindow : Window
         _notifier.Show(notification);
     }
 
+    /// <summary>
+    /// Shows the window, given the focus, in the state the user left it:
+    /// only a minimised window changes state, and a maximised one comes back
+    /// maximised. Forcing Normal here used to un-maximise the window on every
+    /// notification click.
+    /// </summary>
+    internal void BringBack()
+    {
+        if (!IsVisible)
+        {
+            Show();
+        }
+        // On Windows SW_RESTORE remembers the state before minimising; on
+        // Linux the window manager doesn't tell, so the window does.
+        if (WindowState == WindowState.Minimized
+            && !SingleInstance.RestoreWindow(TryGetPlatformHandle()?.Handle ?? IntPtr.Zero))
+        {
+            WindowState = _stateBeforeMinimise;
+        }
+        Activate();
+    }
+
     /// <summary>Clicking a notification brings the window to front and jumps straight to its message.</summary>
     private void OnNotificationClicked(object? sender, DesktopNotification clicked)
     {
@@ -1147,8 +1173,7 @@ public partial class MainWindow : Window
         {
             return;
         }
-        WindowState = WindowState.Normal;
-        Activate();
+        BringBack();
         // From another saved server: the window switches to it, at the message.
         if (clicked.AccountId.Length > 0 && clicked.AccountId != vm.AccountId)
         {

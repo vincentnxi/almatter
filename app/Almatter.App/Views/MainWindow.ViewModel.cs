@@ -33,6 +33,9 @@ public partial class MainWindow
     /// <summary>The saved size and place are applied once, when the window opens — never on a server switch, which keeps the window as the user has it.</summary>
     private bool _placementRestored;
 
+    /// <summary>The state to come back to from minimised: normal or maximised.</summary>
+    private WindowState _stateBeforeMinimise = WindowState.Normal;
+
     private ReadingPositionKeeper _readingPosition;
 
     private void Watch(Action<EventHandler> add, Action<EventHandler> remove, EventHandler handler)
