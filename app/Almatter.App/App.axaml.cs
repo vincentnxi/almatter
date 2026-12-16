@@ -160,7 +160,7 @@ public partial class App : Application
             signedIn = true;
             var saved = SaveSignedIn(session);
             window.Close();
-            SwitchTo(desktop, owner, saved);
+            SwitchTo(owner, saved);
         };
         viewModel.Cancelled += (_, _) => window.Close();
         window.Closed += (_, _) =>
@@ -185,23 +185,53 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Shows another saved server: the window on screen lets go of its own
-    /// (which carries on in the background) and a new one opens in its place
-    /// — the same size, at the same spot — from that server's cache.
+    /// Shows another saved server in the main window. The server on screen
+    /// lets go of the window (and carries on in the background); the window
+    /// itself stays as the user has it — size, place, maximised or snapped —
+    /// and takes on the new server, painted first from its cache.
+    /// <paramref name="jumpTo"/>: a message to open once loaded — a
+    /// notification from that server, clicked.
     /// </summary>
-    public static void SwitchTo(IClassicDesktopStyleApplicationLifetime desktop, MainWindow current, Session session)
+    public static void SwitchTo(MainWindow window, Session session, (string ChannelId, string PostId)? jumpTo = null)
     {
-        if (current.DataContext is MainViewModel vm)
+        if (window.DataContext is MainViewModel shown && shown.AccountId == session.AccountId)
         {
-            if (vm.AccountId == session.AccountId)
+            if (jumpTo is { } target)
             {
-                return;
+                _ = shown.JumpToMessageAsync(target.ChannelId, target.PostId);
             }
-            vm.Detach();
+            return;
         }
-        current.RememberPlacement();
         SessionStore.SetActive(session.AccountId);
-        ShowMainWindow(desktop, current, session);
+        ShowInWindow(window, session, jumpTo);
+    }
+
+    /// <summary>
+    /// Hands the main window a new view model for <paramref name="session"/>,
+    /// in place of the one it had. No new window: one opened in its place
+    /// would be placed and sized afresh by the system, and on Linux it came
+    /// back moved or resized on every switch.
+    /// </summary>
+    private static void ShowInWindow(MainWindow window, Session session, (string ChannelId, string PostId)? jumpTo)
+    {
+        // Written while the server leaving still holds the window: the next
+        // one reads the settings from disk.
+        window.RememberPlacement();
+        if (window.DataContext is MainViewModel leaving)
+        {
+            leaving.Detach();
+        }
+        try
+        {
+            AccountHub.Instance.Activate(session.AccountId);
+            var viewModel = new MainViewModel(session);
+            window.DataContext = viewModel;
+            _ = LoadAsync(viewModel, jumpTo);
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.Write("Showing another server", ex);
+        }
     }
 
     /// <summary>
@@ -219,11 +249,10 @@ public partial class App : Application
     public static void ForgetServer(IClassicDesktopStyleApplicationLifetime desktop, MainWindow current, string accountId)
     {
         SessionStore.Remove(accountId);
-        current.RememberPlacement();
         if (SessionStore.LoadActive() is { } next)
         {
             _ = RemoveAccountDataAsync(accountId);
-            ShowMainWindow(desktop, current, next);
+            ShowInWindow(current, next, jumpTo: null);
         }
         else
         {

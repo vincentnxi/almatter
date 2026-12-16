@@ -81,6 +81,14 @@ internal sealed class ReadingPositionKeeper
         _scroller.LayoutUpdated += OnLayoutUpdated;
     }
 
+    /// <summary>Drops a capture not yet applied — the list is about to show another server, where its row is not. Safe to call when nothing is pending.</summary>
+    public void Cancel()
+    {
+        _scroller.LayoutUpdated -= OnLayoutUpdated;
+        _pending = false;
+        _anchorItem = null;
+    }
+
     private void OnLayoutUpdated(object? sender, EventArgs e)
     {
         // ScrollIntoView runs a whole layout pass on the spot, which raises

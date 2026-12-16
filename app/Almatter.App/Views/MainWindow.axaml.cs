@@ -132,254 +132,28 @@ public partial class MainWindow : Window
             }
         };
 
-        DataContextChanged += (_, _) =>
-        {
-            if (DataContext is not MainViewModel vm)
-            {
-                return;
-            }
+        // Built once, for the window's whole life: they watch this window's
+        // own scrollers, whichever server the window shows. Built again on
+        // every server switch, each would leave its scroll handler behind.
+        //
+        // Posted rather than called inline: the message list has just been
+        // rebuilt when MessageRowsChanging fires, and the ScrollViewer's
+        // content needs a layout pass first to know where "the end" actually
+        // is. Not needed for the thread panel: it isn't virtualized, so a row
+        // growing there just pushes what's below it, as it should.
+        _readingPosition = new ReadingPositionKeeper(MessagesScroller, MessagesItemsControl, StickToBottomSlack);
+        // A row can still grow after it is first shown (a custom emoji's
+        // picture landing); these keep a reader who is on the newest message
+        // there instead of letting it slide out of view.
+        _messagesFollower = new BottomFollower(MessagesScroller, StickToBottomSlack);
+        _threadFollower = new BottomFollower(ThreadScroller, StickToBottomSlack);
+        _jumpTarget = new JumpTargetHolder(MessagesScroller, MessagesItemsControl);
 
-            Width = vm.Settings.WindowWidth;
-            Height = vm.Settings.WindowHeight;
-            RestoreWindowPlacement(vm);
-
-            // Clamped rather than trusted: a settings.json edited by hand, or
-            // written by a build whose bounds differed, shouldn't be able to
-            // start the app with a 12px or a 2000px sidebar.
-            var sidebarColumn = AppGrid.ColumnDefinitions[0];
-            sidebarColumn.Width = new GridLength(
-                Math.Clamp(vm.Settings.SidebarWidth, sidebarColumn.MinWidth, sidebarColumn.MaxWidth));
-
-            NotificationIdentity.Sync();
-
-            ApplyThemeResources(vm);
-            vm.ThemeResourcesChanged += (_, _) => ApplyThemeResources(vm);
-            vm.ThemeResourcesChanged += (_, _) => ApplyTitleBarTheme(this);
-            // Windows flipping light/dark while the app runs: under the
-            // "Système" preference this re-resolves the whole palette (which
-            // raises ThemeResourcesChanged, repainting everything including
-            // the title bar); under an explicit choice it does nothing.
-            if (Avalonia.Application.Current?.PlatformSettings is { } platformSettings)
-            {
-                EventHandler<Avalonia.Platform.PlatformColorValues> onColorValuesChanged = (_, _) => vm.RefreshSystemTheme();
-                platformSettings.ColorValuesChanged += onColorValuesChanged;
-                // The platform settings outlive this window. A handler left on
-                // them keeps the window and its view model — image caches
-                // and all — alive after a logout, once per sign-in.
-                Closed += (_, _) => platformSettings.ColorValuesChanged -= onColorValuesChanged;
-            }
-
-            vm.SettingsRequested += (_, _) => ShowSettingsWindow(vm);
-
-            // The thread panel slides in and out rather than popping. A
-            // thread already open when the window gets its view model shows
-            // at once: there is nothing for the eye to follow yet.
-            if (vm.IsThreadOpen)
-            {
-                ThreadPanel.IsVisible = true;
-                ThreadPanel.Width = ThreadPanelWidth;
-                HeaderCaptionReserve.IsVisible = false;
-            }
-            vm.PropertyChanged += (_, e) =>
-            {
-                if (e.PropertyName == nameof(MainViewModel.IsThreadOpen))
-                {
-                    SlideThreadPanel(vm.IsThreadOpen);
-                }
-            };
-
-            vm.PropertyChanged += (_, e) =>
-            {
-                // CloseSettingsCommand (Escape in the settings window).
-                if (e.PropertyName == nameof(MainViewModel.IsSettingsOpen) && !vm.IsSettingsOpen)
-                {
-                    _settingsWindow?.Close();
-                }
-            };
-
-            vm.LoggedOut += (_, _) => PerformLogout();
-            vm.SwitchServerRequested += (_, entry) => OnSwitchServerRequested(entry);
-            vm.AddServerRequested += (_, _) =>
-            {
-                if (Desktop is { } desktop)
-                {
-                    App.ShowSignInDialog(desktop, this);
-                }
-            };
-            vm.RemoveServerRequested += async (_, _) =>
-            {
-                _settingsWindow?.Close();
-                if (Desktop is { } desktop)
-                {
-                    await App.RemoveServerAsync(desktop, this, vm);
-                }
-            };
-            vm.SessionExpired += (_, _) => PerformLogout(sessionExpired: true);
-            // The installer is running: closing every window quits the app
-            // (settings saved on the way, as on any close), and the
-            // installer starts it again once the files are replaced.
-            vm.QuitForUpdateRequested += (_, _) =>
-            {
-                _settingsWindow?.Close();
-                Close();
-            };
-
-            // Posted rather than called inline: the message list has just
-            // been rebuilt when this fires, and the ScrollViewer's content
-            // needs a layout pass first to know where "the end" actually is.
-            // Not needed for the thread panel: it isn't virtualized, so a row
-            // growing there just pushes what's below it, as it should.
-            var readingPosition = new ReadingPositionKeeper(MessagesScroller, MessagesItemsControl, StickToBottomSlack);
-            vm.MessageRowsChanging += (_, _) => readingPosition.Capture();
-
-            // A row can still grow after it is first shown (a custom emoji's
-            // picture landing); these keep a reader who is on the newest
-            // message there instead of letting it slide out of view.
-            _messagesFollower = new BottomFollower(MessagesScroller, StickToBottomSlack);
-            _threadFollower = new BottomFollower(ThreadScroller, StickToBottomSlack);
-
-            _jumpTarget = new JumpTargetHolder(MessagesScroller, MessagesItemsControl);
-
-            vm.ScrollMessagesToEndRequested += (_, _) =>
-            {
-                // Back to the newest message on purpose: a jump still holding
-                // an older one in the middle would pull the view straight back.
-                _jumpTarget.Release();
-                Dispatcher.UIThread.Post(() => MessagesScroller.ScrollToEnd(), DispatcherPriority.Background);
-            };
-
-            vm.ScrollToMessageRequested += (_, postId) =>
-                Dispatcher.UIThread.Post(() => ScrollToMessage(postId), DispatcherPriority.Background);
-
-            vm.MessagesAppended += (_, _) => FollowIfAtBottom(MessagesScroller);
-
-            vm.CopyTextRequested += async (_, text) =>
-            {
-                try
-                {
-                    if (Clipboard is { } clipboard)
-                    {
-                        await clipboard.SetTextAsync(text);
-                    }
-                }
-                catch
-                {
-                    // Another app holding the clipboard for a moment — the copy just doesn't happen.
-                }
-            };
-
-            // Drives the floating "back to the latest message" button. Also
-            // covers the content growing underneath a reader who has scrolled
-            // up, since that changes the extent and raises this too.
-            MessagesScroller.ScrollChanged += (_, e) =>
-            {
-                vm.IsAwayFromLiveTail = DistanceFromBottom(MessagesScroller) > AwayFromTailThreshold;
-                // Scrolling up near the top fetches the messages before. Only
-                // on a move upwards: a list just rebuilt starts at the top for
-                // a moment before it is sent to its end.
-                if (e.OffsetDelta.Y < 0 && MessagesScroller.Offset.Y < LoadOlderThreshold)
-                {
-                    _ = vm.LoadOlderMessagesAsync();
-                }
-            };
-            vm.ThreadRepliesAppended += (_, _) => FollowIfAtBottom(ThreadScroller);
-
-            // Images are decoded for the screen's physical pixels; follow the
-            // window when it moves to a monitor with a different scale.
-            vm.DisplayScaling = RenderScaling;
-            ScalingChanged += (_, _) => vm.DisplayScaling = RenderScaling;
-
-            vm.NotificationReceived += (_, notification) =>
-                Dispatcher.UIThread.Post(() => ShowDesktopNotification(notification));
-
-            // The events above only fire on a *change*; a window restored
-            // behind another app, or started minimised, would otherwise begin
-            // life wrongly counted as being in front of the user.
-            RefreshForegroundState();
-
-            vm.UnreadBadgeStateChanged += (_, _) => Dispatcher.UIThread.Post(() => UpdateTaskbarBadge(vm));
-            UpdateTaskbarBadge(vm);
-
-            // ComposeText has just been loaded with the message to edit —
-            // focus the composer and put the caret at the end so the user
-            // can start adjusting the text immediately.
-            vm.EditComposerRequested += (_, _) => Dispatcher.UIThread.Post(() =>
-            {
-                ComposerBox.Focus();
-                ComposerBox.CaretIndex = ComposerBox.Text?.Length ?? 0;
-            }, DispatcherPriority.Background);
-
-            // Selecting a channel/DM, or opening a thread, should drop the
-            // caret straight into the relevant composer — otherwise it's an
-            // extra click before typing does anything.
-            vm.ComposerFocusRequested += (_, _) => Dispatcher.UIThread.Post(() =>
-            {
-                ComposerBox.Focus();
-                ComposerBox.CaretIndex = ComposerBox.Text?.Length ?? 0;
-            }, DispatcherPriority.Background);
-
-            vm.ThreadComposerFocusRequested += (_, _) => Dispatcher.UIThread.Post(() =>
-            {
-                ThreadComposerBox.Focus();
-                ThreadComposerBox.CaretIndex = ThreadComposerBox.Text?.Length ?? 0;
-            }, DispatcherPriority.Background);
-
-            // The ViewModel knows what to type but not where the caret is —
-            // that only exists on the TextBox, which lives here.
-            vm.EmojiInsertRequested += (_, request) =>
-                Dispatcher.UIThread.Post(() => InsertEmoji(request.Text, request.IsThread), DispatcherPriority.Background);
-
-            // Opening the picker should leave the keyboard usable: start
-            // typing to filter, Enter to take the first match.
-            vm.EmojiSearchFocusRequested += (_, _) => Dispatcher.UIThread.Post(() =>
-            {
-                EmojiSearchBox.Focus();
-                EmojiSearchBox.CaretIndex = 0;
-            }, DispatcherPriority.Background);
-
-            // The ViewModel only knows which username was picked — replacing
-            // the "@partial" token with it needs the composer's actual
-            // caret/text, which lives here, not on the ViewModel.
-            vm.MentionSuggestionAccepted += (_, username) =>
-                Dispatcher.UIThread.Post(() => ApplyMentionSuggestion(username, vm));
-
-            // Opening any of the three find-something panels should drop the
-            // caret straight into its box — otherwise it's an extra click
-            // before typing does anything. Posted at Background priority so
-            // the panel has actually been laid out (it's collapsed until
-            // the property flips) by the time focus is set.
-            vm.PropertyChanged += (_, e) =>
-            {
-                TextBox? box = e.PropertyName switch
-                {
-                    nameof(MainViewModel.IsSearchOpen) when vm.IsSearchOpen => SearchBox,
-                    nameof(MainViewModel.IsBrowseChannelsOpen) when vm.IsBrowseChannelsOpen => BrowseChannelsBox,
-                    nameof(MainViewModel.IsNewConversationOpen) when vm.IsNewConversationOpen => NewConversationBox,
-                    nameof(MainViewModel.IsRenameChannelOpen) when vm.IsRenameChannelOpen => RenameChannelBox,
-
-                    // Closing the emoji picker hands the caret back to the
-                    // composer. Not cosmetic: the picker took focus into its
-                    // search box, and on close focus would otherwise settle
-                    // on whatever comes next in the tree — landing inside the
-                    // message list scrolls the list to it, which reads as the
-                    // conversation jumping. The composer sits outside the
-                    // scroller, so focusing it can't move the conversation.
-                    nameof(MainViewModel.IsEmojiPickerOpen) when !vm.IsEmojiPickerOpen =>
-                        vm.EmojiPickerReturnsToThread ? ThreadComposerBox : ComposerBox,
-
-                    _ => null,
-                };
-                if (box is not null)
-                {
-                    Dispatcher.UIThread.Post(() => box.Focus(), DispatcherPriority.Background);
-                }
-            };
-
-            // The ViewModel can't reach IStorageProvider itself — it's tied
-            // to this window (TopLevel), not the DataContext.
-            vm.PickFilesAsync = PickFilesAsync;
-            vm.PickSavePathAsync = PickSavePathAsync;
-        };
+        // One window for every saved server: switching servers hands it
+        // another view model (see AttachViewModel) instead of opening a new
+        // window, which Linux window managers would place and size afresh.
+        DataContextChanged += (_, _) => AttachViewModel(DataContext as MainViewModel);
+        Closed += (_, _) => DetachViewModel();
 
         // Tunnel phase: fires before a row's own Button consumes the pointer
         // press for its click, and — attached once on the scroller rather
@@ -1001,6 +775,21 @@ public partial class MainWindow : Window
     private bool _threadSlideRunning;
 
     /// <summary>
+    /// Shows or hides the thread panel without a slide. Ending the slide here
+    /// also lets a running one stop at its next frame without ever putting
+    /// the panel back.
+    /// </summary>
+    private void SetThreadPanelAtOnce(bool open)
+    {
+        _threadSlideTo = open ? ThreadPanelWidth : 0;
+        _threadSlideStart = 0;
+        _threadSlideFrom = _threadSlideTo;
+        ThreadPanel.Width = _threadSlideTo;
+        ThreadPanel.IsVisible = open;
+        HeaderCaptionReserve.IsVisible = !open;
+    }
+
+    /// <summary>
     /// Opens or closes the thread panel by growing or shrinking its width a
     /// little on every frame, so the conversation beside it is pushed over
     /// rather than jumping. Driven by hand, one frame at a time, instead of
@@ -1011,16 +800,9 @@ public partial class MainWindow : Window
     private void SlideThreadPanel(bool open)
     {
         // Performance mode: no slide, the panel is simply there or gone.
-        // Ending the slide here also lets a running one stop at its next
-        // frame without ever putting the panel back.
         if (DataContext is MainViewModel { Settings.PerformanceMode: true })
         {
-            _threadSlideTo = open ? ThreadPanelWidth : 0;
-            _threadSlideStart = 0;
-            _threadSlideFrom = _threadSlideTo;
-            ThreadPanel.Width = _threadSlideTo;
-            ThreadPanel.IsVisible = open;
-            HeaderCaptionReserve.IsVisible = !open;
+            SetThreadPanelAtOnce(open);
             return;
         }
 
@@ -1285,16 +1067,12 @@ public partial class MainWindow : Window
         }
         WindowState = WindowState.Normal;
         Activate();
-        // From another saved server: that server's window opens, at the message.
+        // From another saved server: the window switches to it, at the message.
         if (clicked.AccountId.Length > 0 && clicked.AccountId != vm.AccountId)
         {
-            if (Desktop is { } desktop
-                && SessionStore.LoadAll().Servers.FirstOrDefault(s => s.AccountId == clicked.AccountId) is { } session)
+            if (SessionStore.LoadAll().Servers.FirstOrDefault(s => s.AccountId == clicked.AccountId) is { } session)
             {
-                vm.Detach();
-                RememberPlacement();
-                SessionStore.SetActive(session.AccountId);
-                App.ShowMainWindow(desktop, this, session, jumpTo: (clicked.ChannelId, clicked.PostId));
+                App.SwitchTo(this, session, jumpTo: (clicked.ChannelId, clicked.PostId));
             }
             return;
         }
@@ -1738,8 +1516,9 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Writes the window's size and place into the settings — on the way out,
-    /// and before another server's window opens in its place, which reads
-    /// them on its way in.
+    /// and before the window switches to another server, whose view model
+    /// reads the settings from disk (the sidebar width dragged meanwhile
+    /// included).
     /// </summary>
     public void RememberPlacement()
     {
@@ -1805,7 +1584,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            App.SwitchTo(desktop, this, session);
+            App.SwitchTo(this, session);
         }
     }
 
