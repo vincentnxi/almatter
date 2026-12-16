@@ -182,6 +182,20 @@ public sealed partial class AppSettings : ObservableObject
     partial void OnColoredAuthorNamesChanged(bool value) => OnPropertyChanged(nameof(ColoredAuthorNamesCheckBrush));
 
     /// <summary>
+    /// Mattermost's "Click to open threads": a click on a message in the
+    /// conversation opens its thread, as the reply button does. Clicks on
+    /// links, buttons, pictures and text selections keep their own meaning.
+    /// Off by default, so nothing changes for those used to the reply button.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool ClickOpensThread { get; set; }
+
+    [JsonIgnore]
+    public IBrush ClickOpensThreadCheckBrush => ClickOpensThread ? ColorTokens.Accent : Brushes.Transparent;
+
+    partial void OnClickOpensThreadChanged(bool value) => OnPropertyChanged(nameof(ClickOpensThreadCheckBrush));
+
+    /// <summary>
     /// For modest machines: no drop shadows (each is a blur the processor
     /// renderer computes, and some sit over the scrolling messages) and no
     /// animations (the thread panel opens and closes at

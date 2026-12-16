@@ -234,6 +234,8 @@ public sealed partial class Strings
         LinkPreviewsHint = "Affiche le titre et l'image de la page sous les messages qui contiennent un lien.",
         ColoredAuthorNames = "Pseudos en couleur",
         ColoredAuthorNamesHint = "Écrit le nom de chaque personne dans une teinte de son avatar, pour distinguer qui parle d'un coup d'œil.",
+        ClickOpensThread = "Ouvrir le fil d'un clic",
+        ClickOpensThreadHint = "Un clic sur un message ouvre son fil, comme dans Mattermost, sans passer par le bouton de réponse.",
         PerformanceMode = "Mode performances",
         PerformanceModeHint = "Supprime les ombres et les animations pour alléger l'affichage sur les ordinateurs modestes.",
         OriginalNameTips = "Nom d'origine au survol",

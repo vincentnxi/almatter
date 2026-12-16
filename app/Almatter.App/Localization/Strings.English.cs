@@ -232,6 +232,8 @@ public sealed partial class Strings
         LinkPreviewsHint = "Shows the page's title and picture under messages that contain a link.",
         ColoredAuthorNames = "Colored names",
         ColoredAuthorNamesHint = "Writes each person's name in a shade of their avatar, so you can tell who is speaking at a glance.",
+        ClickOpensThread = "Click to open threads",
+        ClickOpensThreadHint = "A click on a message opens its thread, as in Mattermost, without going through the reply button.",
         PerformanceMode = "Performance mode",
         PerformanceModeHint = "Turns off shadows and animations to lighten drawing on modest computers.",
         OriginalNameTips = "Original name on hover",

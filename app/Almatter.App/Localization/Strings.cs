@@ -277,6 +277,8 @@ public sealed partial class Strings
     public required string LinkPreviewsHint { get; init; }
     public required string ColoredAuthorNames { get; init; }
     public required string ColoredAuthorNamesHint { get; init; }
+    public required string ClickOpensThread { get; init; }
+    public required string ClickOpensThreadHint { get; init; }
     public required string PerformanceMode { get; init; }
     public required string PerformanceModeHint { get; init; }
     public required string OriginalNameTips { get; init; }

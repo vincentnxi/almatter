@@ -602,6 +602,20 @@
                             </Border>
                         </Grid>
                     </Button>
+
+                    <Border Classes="separator" />
+
+                    <Button Classes="row-button" Command="{Binding ToggleClickOpensThreadCommand}">
+                        <Grid ColumnDefinitions="*,Auto" Background="Transparent">
+                            <StackPanel Grid.Column="0" Spacing="2">
+                                <TextBlock Classes="setting-label" Text="{Binding T.ClickOpensThread, Source={x:Static loc:Loc.Instance}}" />
+                                <TextBlock Classes="setting-hint" Text="{Binding T.ClickOpensThreadHint, Source={x:Static loc:Loc.Instance}}" />
+                            </StackPanel>
+                            <Border Grid.Column="1" Classes="check" Background="{Binding Settings.ClickOpensThreadCheckBrush}">
+                                <Path IsVisible="{Binding Settings.ClickOpensThread}" Data="M4 9l3 3 6-7" />
+                            </Border>
+                        </Grid>
+                    </Button>
                 </StackPanel>
 
                 <!-- ── SON ───────────────────────────────────────────── -->

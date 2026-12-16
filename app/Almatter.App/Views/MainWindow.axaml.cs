@@ -164,6 +164,12 @@ public partial class MainWindow : Window
         SidebarScroller.AddHandler(PointerReleasedEvent, OnRowPointerReleased, RoutingStrategies.Tunnel);
         SidebarScroller.AddHandler(PointerCaptureLostEvent, OnRowPointerCaptureLost, RoutingStrategies.Tunnel);
 
+        // A click on a message opening its thread, when that option is on.
+        // Bubble with handled events too: the text blocks handle the press
+        // themselves, and by the release their selection is settled.
+        MessagesItemsControl.AddHandler(PointerPressedEvent, OnMessagePointerPressed, RoutingStrategies.Bubble, handledEventsToo: true);
+        MessagesItemsControl.AddHandler(PointerReleasedEvent, OnMessagePointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+
         DragDrop.AddDragEnterHandler(FavoritesDropZone, OnFavoritesDragOver);
         DragDrop.AddDragOverHandler(FavoritesDropZone, OnFavoritesDragOver);
         DragDrop.AddDragLeaveHandler(FavoritesDropZone, (_, _) => ClearDropIndicator());
@@ -218,6 +224,82 @@ public partial class MainWindow : Window
 
     private static IChannelListItem? FindChannelListItem(Control? control) =>
         FindChannelListRow(control)?.DataContext as IChannelListItem;
+
+    /// <summary>The message row a plain left press started in, and where — until the release says whether it was a click.</summary>
+    private (Border Row, Point At)? _messageClickStart;
+
+    /// <summary>
+    /// "Ouvrir le fil d'un clic": remembers a press that could become a click
+    /// on the message itself. Not one on a button (avatar, picture, file,
+    /// reaction, action bar…), on a link, with a modifier (Shift extends a
+    /// selection) or the second press of a double click (selects a word).
+    /// Every handler sees it, even after a text block marked it handled.
+    /// </summary>
+    private void OnMessagePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _messageClickStart = null;
+        if (DataContext is not MainViewModel { Settings.ClickOpensThread: true }
+            || e.ClickCount != 1
+            || e.KeyModifiers != KeyModifiers.None
+            || !e.GetCurrentPoint(MessagesItemsControl).Properties.IsLeftButtonPressed
+            || e.Source is not Visual source)
+        {
+            return;
+        }
+        foreach (var visual in source.GetSelfAndVisualAncestors())
+        {
+            if (visual is Button or TextBox or Avalonia.Controls.Primitives.ScrollBar)
+            {
+                return;
+            }
+            if (visual is MessageInlineText text && text.IsOverLink(e.GetPosition(text)))
+            {
+                return;
+            }
+            if (visual is Border row && row.Classes.Contains("message-row"))
+            {
+                if (row.DataContext is MessageItem)
+                {
+                    _messageClickStart = (row, e.GetPosition(MessagesItemsControl));
+                }
+                return;
+            }
+            if (ReferenceEquals(visual, MessagesItemsControl))
+            {
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Opens the thread when the press ends where it began, in the same
+    /// message, with no text left selected there: a drag to select text, or
+    /// a press that wandered off, is not a click on the message.
+    /// </summary>
+    private void OnMessagePointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_messageClickStart is not { } start)
+        {
+            return;
+        }
+        _messageClickStart = null;
+        if (e.InitialPressMouseButton != MouseButton.Left
+            || DataContext is not MainViewModel vm
+            || start.Row.DataContext is not MessageItem message)
+        {
+            return;
+        }
+        var moved = e.GetPosition(MessagesItemsControl) - start.At;
+        if (Math.Abs(moved.X) > 4 || Math.Abs(moved.Y) > 4)
+        {
+            return;
+        }
+        if (start.Row.GetVisualDescendants().OfType<SelectableTextBlock>().Any(t => t.SelectionStart != t.SelectionEnd))
+        {
+            return;
+        }
+        vm.OpenThreadFromMessageClick(message);
+    }
 
     private void OnRowPointerPressed(object? sender, PointerPressedEventArgs e)
     {

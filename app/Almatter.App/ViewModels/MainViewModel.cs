@@ -5775,6 +5775,28 @@ public partial class MainViewModel : ViewModelBase
     private void ToggleColoredAuthorNames() => Settings.ColoredAuthorNames = !Settings.ColoredAuthorNames;
 
     [RelayCommand]
+    private void ToggleClickOpensThread() => Settings.ClickOpensThread = !Settings.ClickOpensThread;
+
+    /// <summary>
+    /// A plain click on a message of the conversation, with "Ouvrir le fil
+    /// d'un clic" on: opens its thread as the reply button would. Leaves an
+    /// already open thread alone rather than repainting it.
+    /// </summary>
+    public void OpenThreadFromMessageClick(MessageItem message)
+    {
+        if (!Settings.ClickOpensThread || message.IsPending)
+        {
+            return;
+        }
+        var rootId = message.ReplyTargetId;
+        if (IsThreadOpen && _openThreadRootId == rootId)
+        {
+            return;
+        }
+        OpenThreadCommand.Execute(rootId);
+    }
+
+    [RelayCommand]
     private void TogglePerformanceMode() => Settings.PerformanceMode = !Settings.PerformanceMode;
 
     [RelayCommand]

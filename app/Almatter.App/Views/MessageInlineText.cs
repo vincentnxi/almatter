@@ -415,6 +415,9 @@ public sealed class MessageInlineText : SelectableTextBlock
 
     private string? LinkAt(Point point) => LinkRangeAt(point)?.Url;
 
+    /// <summary>Whether a point, in this control's coordinates, falls on a link — whose click is the link's, not the message's.</summary>
+    public bool IsOverLink(Point point) => LinkRangeAt(point) is not null;
+
     private LinkRange? LinkRangeAt(Point point)
     {
         if (_links.Count == 0)
