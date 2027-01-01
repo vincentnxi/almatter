@@ -451,12 +451,15 @@
             <Setter Property="BorderThickness" Value="1" />
         </Style>
 
-        <!-- Parts that only exist on a theme drawn in relief. -->
-        <Style Selector=":is(Control).relief-only">
-            <Setter Property="IsVisible" Value="False" />
+        <!-- Every panel and menu floating over the window. -->
+        <Style Selector="Border.popover">
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerStrongBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BoxShadow" Value="{DynamicResource PopoverShadow}" />
         </Style>
-        <Style Selector="views|SelectionLamp.lamp">
-            <Setter Property="IsVisible" Value="False" />
+        <Style Selector="Border.suggestions">
+            <Setter Property="Background" Value="{DynamicResource BgPanelBrush}" />
         </Style>
 
         <!-- "Afficher la suite" / "Réduire" under a long message: a pill
@@ -747,8 +750,8 @@
                     </Button>
                     <Popup IsOpen="{Binding IsServerMenuOpen, Mode=TwoWay}" PlacementTarget="{Binding #ServerMenuButton}"
                            Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True" VerticalOffset="4">
-                        <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                                CornerRadius="{DynamicResource RowRadiusValue}" Padding="6" Width="280" BoxShadow="{DynamicResource PopoverShadow}">
+                        <Border Classes="popover" 
+                                CornerRadius="{DynamicResource RowRadiusValue}" Padding="6" Width="280">
                             <StackPanel Spacing="2">
                                 <TextBlock Text="{Binding T.ServersHeader, Source={x:Static loc:Loc.Instance}}" FontSize="11.5" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextTertiaryBrush}" Margin="8,4,8,4" />
@@ -1269,7 +1272,7 @@
                                                     <Button Classes="row-button" IsVisible="{Binding !IsMine}"
                                                             Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).OpenDirectMessageWithCommand}"
                                                             CommandParameter="{Binding AuthorUserId}">
-                                                        <Border Background="{DynamicResource AccentBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="10,7" HorizontalAlignment="Stretch">
+                                                        <Border Classes="accent-face" Background="{DynamicResource AccentBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="10,7" HorizontalAlignment="Stretch">
                                                             <TextBlock Text="{Binding T.SendMessage, Source={x:Static loc:Loc.Instance}}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="SemiBold" FontSize="12.5" HorizontalAlignment="Center" />
                                                         </Border>
                                                     </Button>
@@ -1703,12 +1706,9 @@
 
             <!-- Floats over the top of the conversation while the page of
                  messages before the oldest one shown is being fetched. -->
-            <Border Grid.Row="3" IsVisible="{Binding IsLoadingOlderMessages}" IsHitTestVisible="False"
+            <Border Classes="popover" Grid.Row="3" IsVisible="{Binding IsLoadingOlderMessages}" IsHitTestVisible="False"
                     HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,10,0,0"
-                    Padding="12,5" CornerRadius="{DynamicResource RowRadiusValue}"
-                    Background="{DynamicResource CardBgBrush}"
-                    BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                    BoxShadow="{DynamicResource PopoverShadow}">
+                    Padding="12,5" CornerRadius="{DynamicResource RowRadiusValue}">
                 <TextBlock Text="{Binding T.LoadingOlderMessages, Source={x:Static loc:Loc.Instance}}"
                            FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
             </Border>
@@ -1721,10 +1721,7 @@
                     HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,28,14"
                     Width="34" Height="34" ToolTip.Tip="{Binding T.JumpToLatest, Source={x:Static loc:Loc.Instance}}"
                     Command="{Binding ReturnToLiveTailCommand}">
-                <Border Width="34" Height="34" CornerRadius="{DynamicResource RowRadiusValue}"
-                        Background="{DynamicResource CardBgBrush}"
-                        BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                        BoxShadow="{DynamicResource PopoverShadow}">
+                <Border Classes="popover" Width="34" Height="34" CornerRadius="{DynamicResource RowRadiusValue}">
                     <Path Data="M12 5v14M6 13l6 6 6-6" Stroke="{DynamicResource TextSecondaryBrush}"
                           StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
                           Width="15" Height="15" Stretch="Uniform"
@@ -1795,14 +1792,14 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Border IsVisible="{Binding IsMainMentionPopupOpen}" Background="{DynamicResource BgPanelBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Margin="10,8,10,0" Padding="4">
+                    <Border IsVisible="{Binding IsMainMentionPopupOpen}" Classes="suggestions" CornerRadius="{DynamicResource RowRadiusValue}" Margin="10,8,10,0" Padding="4">
                         <ItemsControl ItemsSource="{Binding MentionSuggestions}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="models:MentionSuggestionItem">
                                     <Button Classes="row-button"
                                             Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).PickMentionSuggestionCommand}"
                                             CommandParameter="{Binding}">
-                                        <Border Background="{Binding RowBackground}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,5">
+                                        <Border Classes="menu-row" Classes.picked="{Binding IsSelected}" Background="{Binding RowBackground}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,5">
                                             <StackPanel Orientation="Horizontal" Spacing="8">
                                                 <Border Width="22" Height="22" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarBrush}">
                                                     <TextBlock Text="{Binding Initials}" FontSize="9.5" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -1928,10 +1925,7 @@
                         HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,14,0"
                         Width="34" Height="34" ToolTip.Tip="{Binding T.Close, Source={x:Static loc:Loc.Instance}}"
                         Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).CloseThreadCommand}">
-                    <Border Width="34" Height="34" CornerRadius="{DynamicResource RowRadiusValue}"
-                            Background="{DynamicResource CardBgBrush}"
-                            BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                            BoxShadow="{DynamicResource PopoverShadow}">
+                    <Border Classes="popover" Width="34" Height="34" CornerRadius="{DynamicResource RowRadiusValue}">
                         <Path Data="M6 6 18 18 M18 6 6 18" Stroke="{DynamicResource TextSecondaryBrush}"
                               StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
                               Width="12" Height="12" Stretch="Uniform"
@@ -1978,7 +1972,7 @@
                                                     <Button Classes="row-button" IsVisible="{Binding !IsMine}"
                                                             Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).OpenDirectMessageWithCommand}"
                                                             CommandParameter="{Binding AuthorUserId}">
-                                                        <Border Background="{DynamicResource AccentBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="10,7" HorizontalAlignment="Stretch">
+                                                        <Border Classes="accent-face" Background="{DynamicResource AccentBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="10,7" HorizontalAlignment="Stretch">
                                                             <TextBlock Text="{Binding T.SendMessage, Source={x:Static loc:Loc.Instance}}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="SemiBold" FontSize="12.5" HorizontalAlignment="Center" />
                                                         </Border>
                                                     </Button>
@@ -2113,7 +2107,7 @@
                                                             <Button Classes="row-button" IsVisible="{Binding !IsMine}"
                                                                     Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).OpenDirectMessageWithCommand}"
                                                                     CommandParameter="{Binding AuthorUserId}">
-                                                                <Border Background="{DynamicResource AccentBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="10,7" HorizontalAlignment="Stretch">
+                                                                <Border Classes="accent-face" Background="{DynamicResource AccentBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="10,7" HorizontalAlignment="Stretch">
                                                                     <TextBlock Text="{Binding T.SendMessage, Source={x:Static loc:Loc.Instance}}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="SemiBold" FontSize="12.5" HorizontalAlignment="Center" />
                                                                 </Border>
                                                             </Button>
@@ -2251,14 +2245,14 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <Border IsVisible="{Binding IsThreadMentionPopupOpen}" Background="{DynamicResource BgPanelBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="4">
+                        <Border IsVisible="{Binding IsThreadMentionPopupOpen}" Classes="suggestions" CornerRadius="{DynamicResource RowRadiusValue}" Padding="4">
                             <ItemsControl ItemsSource="{Binding MentionSuggestions}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="models:MentionSuggestionItem">
                                         <Button Classes="row-button"
                                                 Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).PickMentionSuggestionCommand}"
                                                 CommandParameter="{Binding}">
-                                            <Border Background="{Binding RowBackground}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,5">
+                                            <Border Classes="menu-row" Classes.picked="{Binding IsSelected}" Background="{Binding RowBackground}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,5">
                                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                                     <Border Width="22" Height="22" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarBrush}">
                                                         <TextBlock Text="{Binding Initials}" FontSize="9.5" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -2346,10 +2340,9 @@
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                 Command="{Binding CloseStatusPickerCommand}" Background="Transparent" Content="" />
 
-        <Border Grid.Column="0" IsVisible="{Binding IsStatusPickerOpen}"
+        <Border Classes="popover" Grid.Column="0" IsVisible="{Binding IsStatusPickerOpen}"
                 HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="12,0,12,66"
-                Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource RowRadiusValue}" Padding="6" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="6">
             <StackPanel Spacing="2">
                 <Button Classes="row-button" Command="{Binding SetStatusCommand}" CommandParameter="online">
                     <Border CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,7">
@@ -2391,10 +2384,9 @@
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                 Command="{Binding CloseNewConversationCommand}" Background="Transparent" Content="" />
 
-        <Border Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsNewConversationOpen}"
+        <Border Classes="popover" Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsNewConversationOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Width="480" Margin="0,16,0,0"
-                Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14">
             <Grid RowDefinitions="Auto,Auto,Auto,Auto">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
                     <TextBlock Grid.Column="0" Text="{Binding T.NewConversation, Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
@@ -2459,10 +2451,9 @@
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                 Command="{Binding CloseBrowseChannelsCommand}" Background="Transparent" Content="" />
 
-        <Border Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsBrowseChannelsOpen}"
+        <Border Classes="popover" Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsBrowseChannelsOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Width="480" Margin="0,16,0,0"
-                Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14">
             <Grid RowDefinitions="Auto,Auto,Auto,Auto">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
                     <TextBlock Grid.Column="0" Text="{Binding T.BrowseChannels, Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
@@ -2533,10 +2524,9 @@
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                 Command="{Binding CloseSearchCommand}" Background="Transparent" Content="" />
 
-        <Border Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsSearchOpen}"
+        <Border Classes="popover" Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsSearchOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Width="480" Margin="0,16,0,0"
-                Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14">
             <Grid RowDefinitions="Auto,Auto,Auto">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
                     <TextBlock Grid.Column="0" Text="{Binding T.Search, Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
@@ -2598,10 +2588,9 @@
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                 Command="{Binding ClosePinnedPanelCommand}" Background="Transparent" Content="" />
 
-        <Border Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsPinnedPanelOpen}"
+        <Border Classes="popover" Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsPinnedPanelOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Width="480" Margin="0,16,0,0"
-                Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14">
             <Grid RowDefinitions="Auto,*">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -2677,10 +2666,9 @@
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                 Command="{Binding CloseChannelFilesPanelCommand}" Background="Transparent" Content="" />
 
-        <Border Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsChannelFilesPanelOpen}"
+        <Border Classes="popover" Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsChannelFilesPanelOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Width="480" Margin="0,16,0,0"
-                Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14">
             <Grid RowDefinitions="Auto,Auto,*">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -2787,10 +2775,9 @@
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                 Command="{Binding CloseMembersPanelCommand}" Background="Transparent" Content="" />
 
-        <Border Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsMembersPanelOpen}"
+        <Border Classes="popover" Grid.Column="0" Grid.ColumnSpan="2" IsVisible="{Binding IsMembersPanelOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Width="480" Margin="0,16,0,0"
-                Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14">
             <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -2862,10 +2849,9 @@
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                 Command="{Binding CloseEmojiPickerCommand}" Background="Transparent" Content="" />
 
-        <Border Grid.Column="0" Grid.ColumnSpan="3" IsVisible="{Binding IsEmojiPickerOpen}"
+        <Border Classes="popover" Grid.Column="0" Grid.ColumnSpan="3" IsVisible="{Binding IsEmojiPickerOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Center" Width="380"
-                Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="14">
             <Grid RowDefinitions="Auto,Auto,Auto,*">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
                     <TextBlock Grid.Column="0" Text="{Binding EmojiPickerTitle}" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
@@ -2989,10 +2975,9 @@
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                 Command="{Binding CancelDeleteMessageCommand}" Background="Transparent" Content="" />
 
-        <Border Grid.Column="0" Grid.ColumnSpan="3" IsVisible="{Binding IsDeleteConfirmOpen}"
+        <Border Classes="popover" Grid.Column="0" Grid.ColumnSpan="3" IsVisible="{Binding IsDeleteConfirmOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Center" Width="300"
-                Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource RowRadiusValue}" Padding="16" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="16">
             <StackPanel Spacing="14">
                 <TextBlock Text="{Binding T.DeleteMessageQuestion, Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" FontSize="14" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
@@ -3002,8 +2987,8 @@
                         </Border>
                     </Button>
                     <Button Classes="row-button" Command="{Binding ConfirmDeleteMessageCommand}">
-                        <Border Background="{DynamicResource DangerBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="12,6">
-                            <TextBlock Text="{Binding T.Delete, Source={x:Static loc:Loc.Instance}}" Foreground="White" FontSize="12.5" FontWeight="SemiBold" />
+                        <Border Classes="danger-face" Background="{DynamicResource DangerBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="12,6">
+                            <TextBlock Text="{Binding T.Delete, Source={x:Static loc:Loc.Instance}}" Foreground="{DynamicResource OnDangerBrush}" FontSize="12.5" FontWeight="SemiBold" />
                         </Border>
                     </Button>
                 </StackPanel>
@@ -3015,10 +3000,9 @@
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                 Command="{Binding CancelRemoveServerCommand}" Background="Transparent" Content="" />
 
-        <Border Grid.Column="0" Grid.ColumnSpan="3" IsVisible="{Binding IsRemoveServerConfirmOpen}"
+        <Border Classes="popover" Grid.Column="0" Grid.ColumnSpan="3" IsVisible="{Binding IsRemoveServerConfirmOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Center" Width="340"
-                Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource RowRadiusValue}" Padding="16" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="16">
             <StackPanel Spacing="14">
                 <TextBlock Text="{Binding RemoveServerQuestion}" FontSize="13.5" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
@@ -3028,8 +3012,8 @@
                         </Border>
                     </Button>
                     <Button Classes="row-button" Command="{Binding ConfirmRemoveServerCommand}">
-                        <Border Background="{DynamicResource DangerBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="12,6">
-                            <TextBlock Text="{Binding T.RemoveServerConfirmButton, Source={x:Static loc:Loc.Instance}}" Foreground="White" FontSize="12.5" FontWeight="SemiBold" />
+                        <Border Classes="danger-face" Background="{DynamicResource DangerBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="12,6">
+                            <TextBlock Text="{Binding T.RemoveServerConfirmButton, Source={x:Static loc:Loc.Instance}}" Foreground="{DynamicResource OnDangerBrush}" FontSize="12.5" FontWeight="SemiBold" />
                         </Border>
                     </Button>
                 </StackPanel>
@@ -3041,10 +3025,9 @@
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                 Command="{Binding CancelRenameChannelCommand}" Background="Transparent" Content="" />
 
-        <Border Grid.Column="0" Grid.ColumnSpan="3" IsVisible="{Binding IsRenameChannelOpen}"
+        <Border Classes="popover" Grid.Column="0" Grid.ColumnSpan="3" IsVisible="{Binding IsRenameChannelOpen}"
                 HorizontalAlignment="Center" VerticalAlignment="Center" Width="360"
-                Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource RowRadiusValue}" Padding="16" BoxShadow="{DynamicResource PopoverShadow}">
+                CornerRadius="{DynamicResource RowRadiusValue}" Padding="16">
             <StackPanel Spacing="10">
                 <StackPanel Spacing="2">
                     <TextBlock Text="{Binding T.RenameForMe, Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" FontSize="14" />

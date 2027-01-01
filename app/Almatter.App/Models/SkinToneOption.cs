@@ -25,7 +25,7 @@ public sealed partial class SkinToneOption : ObservableObject
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
 
-    public IBrush RowBackground => IsSelected ? ColorTokens.AccentSoft : Brushes.Transparent;
+    public IBrush RowBackground => IsSelected ? ColorTokens.Picked : Brushes.Transparent;
 
     public void RefreshColors() => OnPropertyChanged(nameof(RowBackground));
 

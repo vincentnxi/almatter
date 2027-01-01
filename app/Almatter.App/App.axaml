@@ -10,7 +10,8 @@
          app's palette: a menu is the one surface people expect to look like
          the system's. These override FluentTheme's keys of the same name, and
          follow the app's light/dark choice, not the OS's. The values are
-         Windows 11's; another OS gets its own set through OnPlatform. -->
+         Windows 11's; another OS gets its own set through OnPlatform. Cadran
+         alone puts its own colours over them (ThemeResources.ApplyMenuColors). -->
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>

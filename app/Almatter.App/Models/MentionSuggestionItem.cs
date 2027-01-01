@@ -17,7 +17,7 @@ public sealed partial class MentionSuggestionItem : ObservableObject
     public partial bool IsSelected { get; set; }
 
     public IBrush AvatarBrush => ColorTokens.Solid(AvatarHex);
-    public IBrush RowBackground => IsSelected ? ColorTokens.AccentSoft : Brushes.Transparent;
+    public IBrush RowBackground => IsSelected ? ColorTokens.Picked : Brushes.Transparent;
 
     partial void OnIsSelectedChanged(bool value) => OnPropertyChanged(nameof(RowBackground));
 }

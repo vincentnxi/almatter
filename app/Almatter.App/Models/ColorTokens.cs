@@ -41,6 +41,9 @@ public static class ColorTokens
     /// <summary>The current theme's relief colours, or null on a theme that only changes colours.</summary>
     public static ReliefColors? Relief => Theme.Relief;
 
+    /// <summary>The ground of the chosen row of a menu or a picker: the accent's tint, or a key's own colour on a theme drawn in relief.</summary>
+    public static IBrush Picked => Theme.Relief is { } relief ? Solid(relief.Key) : AccentSoft;
+
     // The sidebar rows' colours: the ones above, except on a theme whose
     // sidebar has its own (ThemeDefinition.Sidebar, Graphite).
     public static IBrush SidebarAccentSoft { get; private set; } = AccentSoft;

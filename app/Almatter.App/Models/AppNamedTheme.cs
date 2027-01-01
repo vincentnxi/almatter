@@ -12,7 +12,7 @@ namespace Almatter.App.Models;
 ///
 /// Every theme only changes colours: the layout, shapes, fonts and
 /// behaviour are Almatter's own under all of them. Cadran is the one
-/// exception: it also draws the main window in relief.
+/// exception: it also draws the main and settings windows in relief.
 /// </summary>
 public enum AppNamedTheme
 {

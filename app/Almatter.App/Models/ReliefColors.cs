@@ -50,6 +50,14 @@ public sealed record ReliefColors
     public required string SendSide { get; init; }
     public required string SendInk { get; init; }
 
+    /// <summary>A menu or panel lying over the window, and the same opened from the sidebar with its own keys.</summary>
+    public required string Plate { get; init; }
+    public required string SidebarPlate { get; init; }
+    public required string SidebarPlateKey { get; init; }
+
+    /// <summary>"Retirer ce serveur" in the sidebar's menu: the theme's own red is too dark there.</summary>
+    public required string SidebarDanger { get; init; }
+
     /// <summary>The tint of a message naming the reader.</summary>
     public required string Mention { get; init; }
 }

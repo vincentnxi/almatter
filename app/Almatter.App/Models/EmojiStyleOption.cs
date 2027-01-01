@@ -15,7 +15,7 @@ public sealed partial class EmojiStyleOption : ObservableObject
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
 
-    public IBrush RowBackground => IsSelected ? ColorTokens.AccentSoft : Brushes.Transparent;
+    public IBrush RowBackground => IsSelected ? ColorTokens.Picked : Brushes.Transparent;
     public IBrush TextBrush => IsSelected ? ColorTokens.AccentInk : ColorTokens.TextPrimary;
 
     public void RefreshColors()

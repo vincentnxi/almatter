@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Almatter.App.ViewModels"
         xmlns:models="using:Almatter.App.Models"
+        xmlns:views="using:Almatter.App.Views"
         xmlns:loc="using:Almatter.App.Localization"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -204,6 +205,22 @@
             <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
         </Style>
 
+        <!-- In styles rather than on the elements, so a theme drawn in relief
+             can change them (ReliefStyles.axaml). -->
+        <Style Selector="Border.sidebar-ground">
+            <Setter Property="BorderThickness" Value="0,0,1,0" />
+        </Style>
+        <Style Selector="Border.key-face">
+            <Setter Property="Background" Value="{DynamicResource BgPanelBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerStrongBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Border.popover">
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerStrongBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+
         <!-- The Son page's play button: a square matching the menu beside it. -->
         <Style Selector="Button.sound-play Border">
             <Setter Property="Background" Value="{DynamicResource BgPanelBrush}" />
@@ -236,64 +253,94 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
+
+        <!-- Last, for the same reason as in the main window. -->
+        <StyleInclude Source="/Views/ReliefStyles.axaml" />
     </Window.Styles>
 
     <Grid x:Name="LayoutGrid" ColumnDefinitions="190,*">
 
-        <!-- NAVIGATION -->
-        <Border Grid.Column="0" Background="{DynamicResource BgPanelBrush}"
-                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0" Padding="10,16">
-            <StackPanel Spacing="2">
+        <!-- NAVIGATION — in a scope of its own, like the main window's
+             sidebar: a theme drawn in relief gives it that sidebar's colours
+             (ThemeResources). Empty for every other theme. -->
+        <ThemeVariantScope x:Name="SidebarScope" Grid.Column="0">
+        <Border Classes="sidebar-ground" Background="{DynamicResource BgPanelBrush}"
+                BorderBrush="{DynamicResource DividerBrush}">
+            <Panel>
+            <views:DotGrid Classes="relief-only" Dots="{DynamicResource DotGridColor}" />
+            <StackPanel Spacing="2" Margin="10,16">
                 <Button x:Name="NavAppearance" Classes="row-button nav" Tag="0" Click="OnNavClick">
                     <Border Classes="nav-pill">
+                        <Panel>
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <Path Data="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" />
                             <TextBlock Text="{Binding T.SettingsAppearance, Source={x:Static loc:Loc.Instance}}" />
                         </StackPanel>
+                        <views:SelectionLamp Classes="lamp" HorizontalAlignment="Right" Palette="{DynamicResource GroundTheme}" />
+                        </Panel>
                     </Border>
                 </Button>
                 <Button x:Name="NavText" Classes="row-button nav" Tag="1" Click="OnNavClick">
                     <Border Classes="nav-pill">
+                        <Panel>
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <Path Data="M4 7V4h16v3 M9 20h6 M12 4v16" />
                             <TextBlock Text="{Binding T.SettingsPageText, Source={x:Static loc:Loc.Instance}}" />
                         </StackPanel>
+                        <views:SelectionLamp Classes="lamp" HorizontalAlignment="Right" Palette="{DynamicResource GroundTheme}" />
+                        </Panel>
                     </Border>
                 </Button>
                 <Button x:Name="NavMessages" Classes="row-button nav" Tag="2" Click="OnNavClick">
                     <Border Classes="nav-pill">
+                        <Panel>
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <Path Data="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0" />
                             <TextBlock Text="{Binding T.SettingsPageMessages, Source={x:Static loc:Loc.Instance}}" />
                         </StackPanel>
+                        <views:SelectionLamp Classes="lamp" HorizontalAlignment="Right" Palette="{DynamicResource GroundTheme}" />
+                        </Panel>
                     </Border>
                 </Button>
                 <Button x:Name="NavSound" Classes="row-button nav" Tag="3" Click="OnNavClick">
                     <Border Classes="nav-pill">
+                        <Panel>
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <Path Data="M11 5L6 9H2v6h4l5 4V5z M15.5 8.5a5 5 0 0 1 0 7 M19 5a10 10 0 0 1 0 14" />
                             <TextBlock Text="{Binding T.SettingsPageSound, Source={x:Static loc:Loc.Instance}}" />
                         </StackPanel>
+                        <views:SelectionLamp Classes="lamp" HorizontalAlignment="Right" Palette="{DynamicResource GroundTheme}" />
+                        </Panel>
                     </Border>
                 </Button>
                 <Button x:Name="NavGeneral" Classes="row-button nav" Tag="4" Click="OnNavClick">
                     <Border Classes="nav-pill">
+                        <Panel>
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <Path Data="M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6" />
                             <TextBlock Text="{Binding T.SettingsPageGeneral, Source={x:Static loc:Loc.Instance}}" />
                         </StackPanel>
+                        <views:SelectionLamp Classes="lamp" HorizontalAlignment="Right" Palette="{DynamicResource GroundTheme}" />
+                        </Panel>
                     </Border>
                 </Button>
                 <Button x:Name="NavProfile" Classes="row-button nav" Tag="5" Click="OnNavClick">
                     <Border Classes="nav-pill">
+                        <Panel>
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <Path Data="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z" />
                             <TextBlock Text="{Binding T.SettingsPageProfile, Source={x:Static loc:Loc.Instance}}" />
                         </StackPanel>
+                        <views:SelectionLamp Classes="lamp" HorizontalAlignment="Right" Palette="{DynamicResource GroundTheme}" />
+                        </Panel>
                     </Border>
                 </Button>
             </StackPanel>
+            </Panel>
         </Border>
+        </ThemeVariantScope>
+        <views:EdgeShade Grid.Column="1" Classes="relief-only" IsVertical="True" HorizontalAlignment="Left" ZIndex="1"
+                         Shade="{DynamicResource SidebarCastColor}" />
 
         <!-- PAGES — only one is visible at a time (see OnNavClick). -->
         <ScrollViewer Grid.Column="1" x:Name="PageScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -312,7 +359,7 @@
                             <TextBlock Classes="setting-hint" Text="{Binding NamedThemeHint}" />
                         </StackPanel>
                         <Button x:Name="NamedThemeButton" Classes="row-button" Width="280" HorizontalAlignment="Left" Command="{Binding ToggleThemeMenuCommand}">
-                            <Border Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
+                            <Border Classes="key-face"
                                     CornerRadius="{DynamicResource RowRadiusValue}" Padding="10,8">
                                 <Grid ColumnDefinitions="Auto,*,Auto" DataContext="{Binding CurrentNamedThemeOption}">
                                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
@@ -328,7 +375,7 @@
                         </Button>
                         <Popup IsOpen="{Binding IsThemeMenuOpen, Mode=TwoWay}" PlacementTarget="{Binding #NamedThemeButton}" Placement="Bottom"
                                VerticalOffset="4" IsLightDismissEnabled="True" Width="{Binding #NamedThemeButton.Bounds.Width}">
-                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
+                            <Border Classes="popover"
                                     CornerRadius="{DynamicResource RowRadiusValue}" Padding="4">
                                 <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                     <ItemsControl ItemsSource="{Binding NamedThemeOptions}">
@@ -342,7 +389,7 @@
                                                 <Button Classes="row-button"
                                                         Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).SetNamedThemeCommand}"
                                                         CommandParameter="{Binding Theme}">
-                                                    <Border Background="{Binding RowBackground}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="10,7">
+                                                    <Border Classes="menu-row" Classes.picked="{Binding IsSelected}" Background="{Binding RowBackground}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="10,7">
                                                         <Grid ColumnDefinitions="Auto,*,Auto">
                                                             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                                                 <Ellipse Width="14" Height="14" Fill="{Binding GroundDot}" Stroke="{DynamicResource DividerStrongBrush}" StrokeThickness="1.5" />
@@ -413,7 +460,7 @@
                                             <Button Classes="row-button"
                                                     Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).SetThemeCommand}"
                                                     CommandParameter="{Binding Mode}">
-                                                <Border Classes="segment" Background="{Binding RowBackground}">
+                                                <Border Classes="segment" Classes.picked="{Binding IsSelected}" Background="{Binding RowBackground}">
                                                     <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                                                         <Path Data="{Binding IconData}" Stroke="{Binding IconBrush}" StrokeThickness="1.8"
                                                               StrokeLineCap="Round" StrokeJoin="Round"
@@ -489,7 +536,7 @@
                                         <Button Classes="row-button"
                                                 Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).SetFontChoiceCommand}"
                                                 CommandParameter="{Binding Choice}">
-                                            <Border Classes="segment" Background="{Binding RowBackground}">
+                                            <Border Classes="segment" Classes.picked="{Binding IsSelected}" Background="{Binding RowBackground}">
                                                 <TextBlock Text="{Binding Name}" Foreground="{Binding TextBrush}" FontFamily="{Binding Preview}"
                                                            FontSize="13" VerticalAlignment="Center" />
                                             </Border>
@@ -562,7 +609,7 @@
                                         <Button Classes="row-button"
                                                 Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).SetEmojiStyleCommand}"
                                                 CommandParameter="{Binding Style}">
-                                            <Border Classes="segment" Background="{Binding RowBackground}">
+                                            <Border Classes="segment" Classes.picked="{Binding IsSelected}" Background="{Binding RowBackground}">
                                                 <TextBlock Text="{Binding Name}" Foreground="{Binding TextBrush}" FontSize="13" VerticalAlignment="Center" />
                                             </Border>
                                         </Button>
@@ -631,7 +678,7 @@
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button x:Name="SoundMenuButton" Classes="row-button" Width="220" Command="{Binding ToggleSoundMenuCommand}">
-                                <Border Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
+                                <Border Classes="key-face"
                                         CornerRadius="{DynamicResource RowRadiusValue}" Padding="10,8">
                                     <Grid ColumnDefinitions="*,Auto">
                                         <TextBlock Grid.Column="0" Text="{Binding CurrentNotificationSoundOption.Name}" FontSize="13" VerticalAlignment="Center" />
@@ -653,7 +700,7 @@
                         </StackPanel>
                         <Popup IsOpen="{Binding IsSoundMenuOpen, Mode=TwoWay}" PlacementTarget="{Binding #SoundMenuButton}" Placement="Bottom"
                                VerticalOffset="4" IsLightDismissEnabled="True" Width="{Binding #SoundMenuButton.Bounds.Width}">
-                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1"
+                            <Border Classes="popover"
                                     CornerRadius="{DynamicResource RowRadiusValue}" Padding="4">
                                 <ItemsControl ItemsSource="{Binding NotificationSoundOptions}">
                                     <ItemsControl.ItemsPanel>
@@ -666,7 +713,7 @@
                                             <Button Classes="row-button"
                                                     Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).SetNotificationSoundCommand}"
                                                     CommandParameter="{Binding Sound}">
-                                                <Border Background="{Binding RowBackground}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="10,7">
+                                                <Border Classes="menu-row" Classes.picked="{Binding IsSelected}" Background="{Binding RowBackground}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="10,7">
                                                     <TextBlock Text="{Binding Name}" Foreground="{Binding TextBrush}" FontSize="13" VerticalAlignment="Center" />
                                                 </Border>
                                             </Button>
@@ -712,7 +759,7 @@
                                         <Button Classes="row-button"
                                                 Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).SetLanguageCommand}"
                                                 CommandParameter="{Binding Language}">
-                                            <Border Classes="segment" Background="{Binding RowBackground}">
+                                            <Border Classes="segment" Classes.picked="{Binding IsSelected}" Background="{Binding RowBackground}">
                                                 <TextBlock Text="{Binding Name}" Foreground="{Binding TextBrush}" FontSize="13" VerticalAlignment="Center" />
                                             </Border>
                                         </Button>
@@ -769,7 +816,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="12">
                             <TextBlock Classes="setting-hint" Text="{Binding InstalledVersionText}" VerticalAlignment="Center" />
                             <Button Classes="row-button" Command="{Binding CheckForUpdatesNowCommand}">
-                                <Border BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1" Background="{DynamicResource BgPanelBrush}"
+                                <Border Classes="key-face"
                                         CornerRadius="{DynamicResource RowRadiusValue}" Padding="12,5">
                                     <TextBlock Text="{Binding T.CheckForUpdatesNow, Source={x:Static loc:Loc.Instance}}" FontSize="12.5" VerticalAlignment="Center" />
                                 </Border>
@@ -786,7 +833,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="14" IsVisible="{Binding ShowUpdateCheckLink}">
                             <Button Classes="row-button" VerticalAlignment="Center" IsVisible="{Binding IsUpdateReady}"
                                     Command="{Binding RestartToUpdateCommand}" IsEnabled="{Binding CanRestartToUpdate}">
-                                <Border Background="{DynamicResource AccentBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="12,5">
+                                <Border Classes="accent-face" Background="{DynamicResource AccentBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="12,5">
                                     <TextBlock Text="{Binding UpdateRestartText}" Foreground="{DynamicResource OnAccentBrush}" FontSize="12.5" />
                                 </Border>
                             </Button>
@@ -813,7 +860,7 @@
                             <TextBlock Classes="setting-hint" Text="{Binding CurrentUserDisplayName}" />
                         </StackPanel>
                         <Button Classes="row-button" HorizontalAlignment="Left" Command="{Binding LogOutCommand}">
-                            <Border BorderBrush="{DynamicResource DividerStrongBrush}" BorderThickness="1" Background="{DynamicResource BgPanelBrush}"
+                            <Border Classes="key-face"
                                     CornerRadius="{DynamicResource RowRadiusValue}" Padding="12,7">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Path Data="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"
@@ -874,7 +921,7 @@
                     <StackPanel Spacing="10">
                         <StackPanel Orientation="Horizontal" Spacing="14">
                             <Button Classes="row-button profile-save" HorizontalAlignment="Left" Command="{Binding SaveProfileCommand}" IsEnabled="{Binding CanSaveProfile}">
-                                <Border CornerRadius="{DynamicResource RowRadiusValue}" Padding="16,7">
+                                <Border Classes="primary-face" CornerRadius="{DynamicResource RowRadiusValue}" Padding="16,7">
                                     <TextBlock Text="{Binding T.ProfileSave, Source={x:Static loc:Loc.Instance}}" FontWeight="SemiBold" VerticalAlignment="Center" />
                                 </Border>
                             </Button>

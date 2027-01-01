@@ -44,7 +44,7 @@ public sealed partial class NamedThemeOption : ObservableObject
     [ObservableProperty]
     public partial IBrush AccentDot { get; set; } = Brushes.Transparent;
 
-    public IBrush RowBackground => IsSelected ? ColorTokens.AccentSoft : Brushes.Transparent;
+    public IBrush RowBackground => IsSelected ? ColorTokens.Picked : Brushes.Transparent;
     public IBrush TextBrush => IsSelected ? ColorTokens.AccentInk : ColorTokens.TextPrimary;
     public IBrush TagBrush => IsSelected ? ColorTokens.AccentInk : ColorTokens.TextTertiary;
 

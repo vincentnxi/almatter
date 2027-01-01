@@ -515,6 +515,10 @@ public sealed record ThemeDefinition
             SendSide = "#0F1011",
             SendInk = "#F4F5F2",
             Mention = "#1FBC3F3A",
+            Plate = "#E3E4E1",
+            SidebarPlate = "#35383C",
+            SidebarPlateKey = "#464A4E",
+            SidebarDanger = "#F7ABA5",
         },
     };
 
@@ -539,15 +543,15 @@ public sealed record ThemeDefinition
         AccentHex = "#BC3F3A",
         OnAccentHex = "#FFFFFF",
         AccentDeepHex = "#E58A84",
-        DangerHex = "#F0665C",
-        DangerSoftHex = Mix("#232527", "#F0665C", 0.12),
-        DangerBorderHex = Mix("#232527", "#F0665C", 0.32),
+        DangerHex = "#F2736A",
+        DangerSoftHex = Mix("#232527", "#F2736A", 0.12),
+        DangerBorderHex = Mix("#232527", "#F2736A", 0.32),
         ScrimHex = "#B3232527",
         PopoverShadow = Dark.PopoverShadow,
         CardShadow = Dark.CardShadow,
         PresenceOnlineHex = "#3FB950",
         PresenceAwayHex = "#D9A521",
-        PresenceDndHex = "#F0665C",
+        PresenceDndHex = "#F2736A",
         PresenceOfflineHex = "#7C8086",
         RowRadius = 3,
         Sidebar = new SidebarColors
@@ -586,6 +590,10 @@ public sealed record ThemeDefinition
             SendSide = "#101112",
             SendInk = "#FFFFFF",
             Mention = "#24BC3F3A",
+            Plate = "#2B2D30",
+            SidebarPlate = "#3F4347",
+            SidebarPlateKey = "#50555A",
+            SidebarDanger = "#FABDB8",
         },
     };
 

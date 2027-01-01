@@ -13,8 +13,8 @@ namespace Almatter.App.Views;
 ///
 /// Only colours vary from one theme to the next: every theme keeps
 /// Almatter's own layout, shapes and fonts, which are written into the
-/// windows' XAML. Cadran alone is also drawn in relief, in the main window
-/// (ApplyRelief and ReliefStyles.axaml).
+/// windows' XAML. Cadran alone is also drawn in relief, in the main and the
+/// settings windows (ApplyRelief and ReliefStyles.axaml).
 /// </summary>
 internal static class ThemeResources
 {
@@ -155,13 +155,15 @@ internal static class ThemeResources
             : BoxShadows.Parse(theme.IsDark ? "0 10 18 -8 #BF000000, 0 2 4 -1 #59000000" : "0 8 16 -8 #47101114, 0 1 3 0 #14101114");
         resources["HeaderBorderThickness"] = new Thickness(0, 0, 0, headerShadow ? 0 : 1);
 
-        ApplyRelief(window, theme, isMainWindow && shadows);
+        ApplyRelief(window, theme, shadows);
 
         // The red "Nouveau" rule (its label white, or near black on a red too
         // light for white text), and a message naming the reader tinted with
         // the palette's warm "away" colour.
         resources["NewMarkerBrush"] = ColorTokens.Solid(theme.DangerHex);
         resources["OnNewMarkerBrush"] = ColorTokens.Solid(ContrastWithWhite(theme.DangerHex) >= 4.5 ? "#FFFFFF" : "#14161A");
+        // White on the red buttons, as ever; Cadran's dark red is too light for it.
+        resources["OnDangerBrush"] = theme.Relief is null ? Brushes.White : resources["OnNewMarkerBrush"];
         resources["MentionRowBrush"] = theme.Relief is { } tinted ? ColorTokens.Solid(tinted.Mention)
             : ColorTokens.Solid((theme.IsDark ? "#1A" : "#24") + theme.PresenceAwayHex[1..]);
         resources["MentionBarBrush"] = theme.Relief is not null ? ColorTokens.Accent : ColorTokens.Solid(theme.PresenceAwayHex);
@@ -185,7 +187,7 @@ internal static class ThemeResources
     /// its palette. <paramref name="inRelief"/> is false in performance mode:
     /// the theme then keeps its colours and corners, and every shape is flat.
     /// The styles that use these resources are in ReliefStyles.axaml, and
-    /// only apply while AppGrid has the "relief" class.
+    /// only apply while the window's own grid has the "relief" class.
     /// </summary>
     private static void ApplyRelief(Window window, ThemeDefinition theme, bool inRelief)
     {
@@ -198,8 +200,10 @@ internal static class ThemeResources
         resources["ComposerGroundBrush"] = relief is null ? ColorTokens.CardBg : ColorTokens.Solid(theme.BgRail);
         resources["ToolHoverBrush"] = relief is null ? resources["BgHoverBrush"] : ColorTokens.Solid(relief.Key);
 
+        ApplyMenuColors(resources, relief is null ? null : new MenuColors(relief.Plate, relief.KeyEdge, theme.TextPrimary, theme.TextTertiary, relief.Key));
+
         inRelief &= relief is not null;
-        window.FindControl<Grid>("AppGrid")?.Classes.Set("relief", inRelief);
+        (window.FindControl<Grid>("AppGrid") ?? window.FindControl<Grid>("LayoutGrid"))?.Classes.Set("relief", inRelief);
         if (!inRelief || relief is null)
         {
             return;
@@ -218,6 +222,17 @@ internal static class ThemeResources
             $"inset 0 1 0 0 {relief.SelectedKeyTop}, 0 2 0 0 {relief.KeySide}, 0 3 4 0 #55000000");
         resources["SmallKeyShadow"] = BoxShadows.Parse($"inset 0 1 0 0 #1FFFFFFF, 0 2 0 0 {relief.KeyEdge}");
         resources["SmallKeyPressedShadow"] = BoxShadows.Parse($"inset 0 1 2 0 {relief.WellShade}");
+        // A plate: a menu or a panel over the window. Its thickness is drawn
+        // inside its own bounds, for the menus whose window is cut at them.
+        var plateTop = theme.IsDark ? relief.SelectedKeyTop : relief.WellEdge;
+        resources["PlateBrush"] = ColorTokens.Solid(relief.Plate);
+        resources["PlateShadow"] = BoxShadows.Parse(
+            $"inset 0 1 0 0 {plateTop}, inset 0 -2 0 0 {relief.KeyEdge}, inset 0 0 0 1 {relief.WellLine}, 0 8 22 0 {relief.HeaderCast}");
+        // A small key that does something at once: the Send key, thinner.
+        resources["AccentKeyShadow"] = BoxShadows.Parse($"inset 0 1 0 0 #3DFFFFFF, 0 2 0 0 {ThemeDefinition.Mix(theme.AccentHex, "#000000", 0.45)}");
+        resources["DangerKeyShadow"] = BoxShadows.Parse($"inset 0 1 0 0 #3DFFFFFF, 0 2 0 0 {ThemeDefinition.Mix(theme.DangerHex, "#000000", 0.45)}");
+        resources["PrimaryKeyShadow"] = BoxShadows.Parse($"inset 0 1 0 0 #3DFFFFFF, 0 2 0 0 {relief.SendSide}");
+
         resources["ToolDownBrush"] = ColorTokens.Solid(relief.WellLine);
 
         // A hollow: shade under its top edge, light on its bottom one.
@@ -240,6 +255,48 @@ internal static class ThemeResources
         resources["SendInkBrush"] = ColorTokens.Solid(relief.SendInk);
         resources["SendShadow"] = BoxShadows.Parse($"inset 0 1 0 0 #3DFFFFFF, 0 3 0 0 {relief.SendSide}, 0 4 4 0 #66000000");
         resources["SendPressedShadow"] = BoxShadows.Parse("inset 0 1 0 0 #1FFFFFFF, 0 0 1 0 #88000000");
+
+        // The sidebar's own menus are plates of the sidebar's material.
+        if (window.FindControl<ThemeVariantScope>("SidebarScope") is { } scope)
+        {
+            scope.Resources["PlateBrush"] = ColorTokens.Solid(relief.SidebarPlate);
+            scope.Resources["PlateShadow"] = BoxShadows.Parse(
+                $"inset 0 1 0 0 #38FFFFFF, inset 0 -2 0 0 {relief.KeySide}, inset 0 0 0 1 #40000000, 0 8 22 0 #66000000");
+            scope.Resources["SmallKeyShadow"] = resources["KeyShadow"];
+        }
+    }
+
+    private readonly record struct MenuColors(string Ground, string Edge, string Text, string Disabled, string Hover);
+
+    private static readonly string[] MenuResourceKeys =
+    [
+        "MenuFlyoutPresenterBackground", "MenuFlyoutPresenterBorderBrush",
+        "MenuFlyoutItemForeground", "MenuFlyoutItemForegroundPointerOver", "MenuFlyoutItemForegroundPressed",
+        "MenuFlyoutItemForegroundDisabled", "MenuFlyoutItemBackgroundPointerOver", "MenuFlyoutItemBackgroundPressed",
+        "FlyoutPresenterBackground", "FlyoutBorderThemeBrush",
+    ];
+
+    /// <summary>
+    /// Right-click menus look like the system's own on every theme
+    /// (App.axaml), except one drawn in relief, whose plates and keys they
+    /// share. Null gives them back the system's look.
+    /// </summary>
+    private static void ApplyMenuColors(IResourceDictionary resources, MenuColors? menu)
+    {
+        if (menu is not { } m)
+        {
+            foreach (var key in MenuResourceKeys)
+            {
+                resources.Remove(key);
+            }
+            return;
+        }
+        resources["MenuFlyoutPresenterBackground"] = resources["FlyoutPresenterBackground"] = ColorTokens.Solid(m.Ground);
+        resources["MenuFlyoutPresenterBorderBrush"] = resources["FlyoutBorderThemeBrush"] = ColorTokens.Solid(m.Edge);
+        resources["MenuFlyoutItemForeground"] = resources["MenuFlyoutItemForegroundPointerOver"]
+            = resources["MenuFlyoutItemForegroundPressed"] = ColorTokens.Solid(m.Text);
+        resources["MenuFlyoutItemForegroundDisabled"] = ColorTokens.Solid(m.Disabled);
+        resources["MenuFlyoutItemBackgroundPointerOver"] = resources["MenuFlyoutItemBackgroundPressed"] = ColorTokens.Solid(m.Hover);
     }
 
     /// <summary>The resources a theme with its own sidebar colours overrides inside the sidebar.</summary>
@@ -286,6 +343,10 @@ internal static class ThemeResources
         "DividerBrush", "BgHoverBrush", "BgPanelBrush", "TextSelectionBrush",
     ];
 
+    /// <summary>What a theme drawn in relief also swaps in the sidebar, for the menus that open from it.</summary>
+    private static readonly string[] SidebarReliefKeys =
+        ["ToolHoverBrush", "DangerBrush", "AccentSoftBrush", "AccentInkBrush", "PlateBrush", "PlateShadow", "SmallKeyShadow"];
+
     /// <summary>
     /// Inside the main window's sidebar (the "SidebarScope" element), a theme
     /// such as Graphite swaps the text, divider, hover and search-field
@@ -301,7 +362,15 @@ internal static class ThemeResources
             return;
         }
 
-        if (theme.Sidebar is not { } sidebar)
+        ApplyMenuColors(scope.Resources, null);
+        foreach (var key in SidebarReliefKeys)
+        {
+            scope.Resources.Remove(key);
+        }
+
+        // The settings' navigation only takes the sidebar's colours on a
+        // theme drawn in relief; elsewhere it stays the panel it has always been.
+        if (theme.Sidebar is not { } sidebar || (window is SettingsWindow && theme.Relief is null))
         {
             foreach (var key in SidebarResourceKeys)
             {
@@ -321,6 +390,15 @@ internal static class ThemeResources
         // The ring around a presence dot is cut from the sidebar's ground.
         scope.Resources["BgPanelBrush"] = ColorTokens.Solid(sidebar.Bg);
         scope.Resources["TextSelectionBrush"] = ColorTokens.Solid(ThemeDefinition.Mix(theme.AccentHex, sidebar.Bg, 0.55));
+
+        if (theme.Relief is { } relief)
+        {
+            ApplyMenuColors(scope.Resources, new MenuColors(relief.SidebarPlate, relief.KeySide, sidebar.TextPrimary, sidebar.TextTertiary, relief.SidebarPlateKey));
+            scope.Resources["ToolHoverBrush"] = ColorTokens.Solid(relief.SidebarPlateKey);
+            scope.Resources["DangerBrush"] = ColorTokens.Solid(relief.SidebarDanger);
+            scope.Resources["AccentSoftBrush"] = ColorTokens.Solid(sidebar.AccentSoft);
+            scope.Resources["AccentInkBrush"] = ColorTokens.Solid(sidebar.AccentInk);
+        }
     }
 
     /// <summary>WCAG contrast of white text on a "#RRGGBB" colour.</summary>
