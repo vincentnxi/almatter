@@ -35,10 +35,16 @@ public sealed partial class ReactionItem : ObservableObject
     [ObservableProperty]
     public partial Bitmap? Image { get; set; }
 
-    public IBrush BorderBrush => ReactedByMe ? ColorTokens.Accent : ColorTokens.Divider;
-    public IBrush TextBrush => ReactedByMe ? ColorTokens.AccentInk : ColorTokens.TextSecondary;
+    // On a theme drawn in relief the pill is a key, held down when it is the
+    // reader's own, with no outline: the border takes the key's own colour.
+    public IBrush BorderBrush => ColorTokens.Relief is not null ? Background
+        : ReactedByMe ? ColorTokens.Accent : ColorTokens.Divider;
+    public IBrush TextBrush => !ReactedByMe ? ColorTokens.TextSecondary
+        : ColorTokens.Relief is { } relief ? ColorTokens.Solid(relief.LatchedInk) : ColorTokens.AccentInk;
     /// <summary>A filled pill: the accent tint (like a selected channel) for the reader's own reaction, a card for the others.</summary>
-    public IBrush Background => ReactedByMe ? ColorTokens.AccentSoft : ColorTokens.CardBg;
+    public IBrush Background => ColorTokens.Relief is { } relief
+        ? ColorTokens.Solid(ReactedByMe ? relief.Latched : relief.Key)
+        : ReactedByMe ? ColorTokens.AccentSoft : ColorTokens.CardBg;
 
     /// <summary>Called after the accent color or theme changes so an already-built reaction pill repaints in place.</summary>
     public void RefreshColors()

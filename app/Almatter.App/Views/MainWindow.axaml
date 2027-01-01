@@ -58,6 +58,12 @@
         <CornerRadius x:Key="RowRadiusValue">6</CornerRadius>
         <CornerRadius x:Key="RowLeftRadiusValue">6,0,0,6</CornerRadius>
         <CornerRadius x:Key="RowInnerBottomRadiusValue">0,0,5,5</CornerRadius>
+        <!-- More than half the largest avatar: a circle at every size. -->
+        <CornerRadius x:Key="AvatarRadiusValue">20</CornerRadius>
+        <CornerRadius x:Key="BadgeRadiusValue">9</CornerRadius>
+        <SolidColorBrush x:Key="HeaderGroundBrush" Color="Transparent" />
+        <SolidColorBrush x:Key="ComposerGroundBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToolHoverBrush" Color="#ECEEF2" />
 
         <!-- The window's own buttons, the header that stands in for the title bar,
              the "Nouveau" rule and mention tint (ThemeResources). -->
@@ -96,7 +102,7 @@
              favoriting/unfavoriting (drag-and-drop, handled in code-behind) only ever
              moves an item, never re-styles it. -->
         <DataTemplate x:Key="ChannelRowTemplate" DataType="models:ChannelItem">
-            <Button Classes="row-button sidebar-row" CornerRadius="{DynamicResource RowRadiusValue}" IsVisible="{Binding !IsFilteredOut}"
+            <Button Classes="row-button sidebar-row channel-row" CornerRadius="{DynamicResource RowRadiusValue}" IsVisible="{Binding !IsFilteredOut}"
                     Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).SelectChannelCommand}"
                     CommandParameter="{Binding Id}">
                 <Button.ContextFlyout>
@@ -123,9 +129,9 @@
                 </Button.ContextFlyout>
                 <StackPanel ToolTip.Tip="{Binding OriginalNameTip}">
                     <Border Height="2" Margin="8,0" CornerRadius="1" Background="{DynamicResource AccentBrush}" IsVisible="{Binding ShowDropIndicatorAbove}" />
-                    <Border Classes="sidebar-row-fill" Classes.selected="{Binding IsSelected}" Background="{Binding RowBackground}"
-                            CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,7">
-                        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                    <Border Classes="sidebar-row-fill channel-fill" Classes.selected="{Binding IsSelected}" Background="{Binding RowBackground}"
+                            CornerRadius="{DynamicResource RowRadiusValue}">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
                             <Path Grid.Column="0" IsVisible="{Binding !IsPrivate}" Data="M9 4l-1 16M16 4l-1 16M4 9h16M3 15h16"
                                   Stroke="{Binding IconBrush}" StrokeThickness="1.7" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,8,0" />
                             <Canvas Grid.Column="0" IsVisible="{Binding IsPrivate}" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,8,0">
@@ -138,13 +144,15 @@
                                   Data="M11 5 6 9H2v6h4l5 4V5z M23 9l-6 6 M17 9l6 6" Stroke="{DynamicResource TextTertiaryBrush}" StrokeThickness="1.6"
                                   StrokeLineCap="Round" StrokeJoin="Round" Width="13" Height="13" Stretch="Uniform" VerticalAlignment="Center" Margin="6,0,0,0" />
                             <Border Grid.Column="3" IsVisible="{Binding HasMentions}" Background="{DynamicResource AccentBrush}"
-                                    CornerRadius="9" MinWidth="18" Height="18" Padding="5,0" Margin="8,0,0,0">
+                                    CornerRadius="{DynamicResource BadgeRadiusValue}" MinWidth="18" Height="18" Padding="5,0" Margin="8,0,0,0">
                                 <TextBlock Text="{Binding MentionCount}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="Bold" FontSize="10.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <!-- Something unread, but nobody called your name. Same cell as the
                                  badge above: only one of the two is ever visible. -->
                             <Border Grid.Column="3" IsVisible="{Binding ShowUnreadDot}" Background="{DynamicResource AccentBrush}"
                                     Width="8" Height="8" CornerRadius="4" Margin="8,0,5,0" VerticalAlignment="Center" />
+                            <!-- Only a theme drawn in relief shows it (ReliefStyles.axaml). -->
+                            <views:SelectionLamp Grid.Column="4" Classes="lamp" Classes.on="{Binding IsSelected}" Palette="{DynamicResource GroundTheme}" />
                         </Grid>
                     </Border>
                     <Border Height="2" Margin="8,0" CornerRadius="1" Background="{DynamicResource AccentBrush}" IsVisible="{Binding ShowDropIndicatorBelow}" />
@@ -153,7 +161,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="DirectMessageRowTemplate" DataType="models:DirectMessageItem">
-            <Button Classes="row-button sidebar-row" CornerRadius="{DynamicResource RowRadiusValue}" IsVisible="{Binding !IsFilteredOut}"
+            <Button Classes="row-button sidebar-row direct-row" CornerRadius="{DynamicResource RowRadiusValue}" IsVisible="{Binding !IsFilteredOut}"
                     Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).SelectChannelCommand}"
                     CommandParameter="{Binding Id}">
                 <Button.ContextFlyout>
@@ -180,18 +188,18 @@
                 </Button.ContextFlyout>
                 <StackPanel ToolTip.Tip="{Binding OriginalNameTip}">
                     <Border Height="2" Margin="8,0" CornerRadius="1" Background="{DynamicResource AccentBrush}" IsVisible="{Binding ShowDropIndicatorAbove}" />
-                    <Border Classes="sidebar-row-fill" Classes.selected="{Binding IsSelected}" Background="{Binding RowBackground}"
-                            CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,6">
-                        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                    <Border Classes="sidebar-row-fill direct-fill" Classes.selected="{Binding IsSelected}" Background="{Binding RowBackground}"
+                            CornerRadius="{DynamicResource RowRadiusValue}">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
                             <Grid Grid.Column="0" Width="22" Height="22" Margin="0,0,8,0">
-                                <Border CornerRadius="11" Background="{Binding AvatarBrush}">
+                                <Border CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarBrush}">
                                     <Panel>
                                         <TextBlock Text="{Binding Initials}" IsVisible="{Binding !IsGroup}" FontSize="9.5" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         <Path IsVisible="{Binding IsGroup}"
                                               Data="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M23 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75"
                                               Stroke="White" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"
                                               Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        <Ellipse Width="22" Height="22" Fill="{Binding AvatarImageBrush}" IsVisible="{Binding AvatarImageBrush, Converter={x:Static conv:ObjectConverters.IsNotNull}}" />
+                                        <Border Width="22" Height="22" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarImageBrush}" IsVisible="{Binding AvatarImageBrush, Converter={x:Static conv:ObjectConverters.IsNotNull}}" />
                                     </Panel>
                                 </Border>
                                 <Ellipse IsVisible="{Binding !IsGroup}" Width="9" Height="9" Fill="{Binding PresenceBrush}" Stroke="{DynamicResource BgPanelBrush}" StrokeThickness="2"
@@ -203,13 +211,15 @@
                                   Data="M11 5 6 9H2v6h4l5 4V5z M23 9l-6 6 M17 9l6 6" Stroke="{DynamicResource TextTertiaryBrush}" StrokeThickness="1.6"
                                   StrokeLineCap="Round" StrokeJoin="Round" Width="13" Height="13" Stretch="Uniform" VerticalAlignment="Center" Margin="6,0,0,0" />
                             <Border Grid.Column="3" IsVisible="{Binding HasMentions}" Background="{DynamicResource AccentBrush}"
-                                    CornerRadius="9" MinWidth="18" Height="18" Padding="5,0" Margin="8,0,0,0">
+                                    CornerRadius="{DynamicResource BadgeRadiusValue}" MinWidth="18" Height="18" Padding="5,0" Margin="8,0,0,0">
                                 <TextBlock Text="{Binding MentionCount}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="Bold" FontSize="10.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <!-- Something unread, but nobody called your name. Same cell as the
                                  badge above: only one of the two is ever visible. -->
                             <Border Grid.Column="3" IsVisible="{Binding ShowUnreadDot}" Background="{DynamicResource AccentBrush}"
                                     Width="8" Height="8" CornerRadius="4" Margin="8,0,5,0" VerticalAlignment="Center" />
+                            <!-- Only a theme drawn in relief shows it (ReliefStyles.axaml). -->
+                            <views:SelectionLamp Grid.Column="4" Classes="lamp" Classes.on="{Binding IsSelected}" Palette="{DynamicResource GroundTheme}" />
                         </Grid>
                     </Border>
                     <Border Height="2" Margin="8,0" CornerRadius="1" Background="{DynamicResource AccentBrush}" IsVisible="{Binding ShowDropIndicatorBelow}" />
@@ -421,6 +431,32 @@
         </Style>
         <Style Selector="Button.sidebar-row /template/ ContentPresenter">
             <Setter Property="ClipToBounds" Value="False" />
+        </Style>
+
+        <!-- In styles rather than on the elements, so a theme drawn in relief
+             can change them (ReliefStyles.axaml). -->
+        <Style Selector="Border.channel-fill">
+            <Setter Property="Padding" Value="8,7" />
+        </Style>
+        <Style Selector="Border.direct-fill">
+            <Setter Property="Padding" Value="8,6" />
+        </Style>
+        <Style Selector="Border.sidebar-ground">
+            <Setter Property="BorderThickness" Value="0,0,1,0" />
+        </Style>
+        <Style Selector="Border.sidebar-foot">
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+        </Style>
+        <Style Selector="Border.sidebar-field">
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+
+        <!-- Parts that only exist on a theme drawn in relief. -->
+        <Style Selector=":is(Control).relief-only">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="views|SelectionLamp.lamp">
+            <Setter Property="IsVisible" Value="False" />
         </Style>
 
         <!-- "Afficher la suite" / "Réduire" under a long message: a pill
@@ -643,6 +679,10 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
         </Style>
+
+        <!-- Last, so that it wins over the above wherever it applies: only
+             while the window's grid has the "relief" class (ThemeResources). -->
+        <StyleInclude Source="/Views/ReliefStyles.axaml" />
     </Window.Styles>
 
     <!-- Transparent: the window paints the solid ground (ThemeResources) and
@@ -676,10 +716,10 @@
              divider and hover resources inside it. For every other theme it
              inherits everything and changes nothing. -->
         <ThemeVariantScope Grid.Column="0" x:Name="SidebarScope">
-        <Border Background="{DynamicResource SidebarGroundBrush}" BorderBrush="{DynamicResource DividerBrush}"
-                BorderThickness="0,0,1,0" Margin="0"
+        <Border Classes="sidebar-ground" Background="{DynamicResource SidebarGroundBrush}" BorderBrush="{DynamicResource DividerBrush}" Margin="0"
                 CornerRadius="0" ClipToBounds="True">
             <Grid RowDefinitions="Auto,Auto,*,Auto">
+                <views:DotGrid Grid.Row="0" Grid.RowSpan="4" Classes="relief-only" Dots="{DynamicResource DotGridColor}" />
 
                 <!-- With no title bar, the team's name is the top of the
                      window: it drags it, like the channel header, from the
@@ -737,7 +777,7 @@
                                                               Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"
                                                               Width="13" Height="13" Stretch="Uniform" VerticalAlignment="Center" Margin="8,0,2,0" />
                                                         <Border Grid.Column="2" IsVisible="{Binding ShowMentionCount}" Background="{DynamicResource AccentBrush}"
-                                                                CornerRadius="9" MinWidth="18" Height="18" Padding="5,0" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                                CornerRadius="{DynamicResource BadgeRadiusValue}" MinWidth="18" Height="18" Padding="5,0" Margin="8,0,0,0" VerticalAlignment="Center">
                                                             <TextBlock Text="{Binding MentionCount}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="Bold" FontSize="10.5"
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                         </Border>
@@ -774,7 +814,7 @@
                 <!-- Filters the favorites, channels and DMs below by name as
                      you type (Ctrl+K to jump here). Searching message text
                      is the header's magnifier / Ctrl+F. -->
-                <Border Grid.Row="1" Margin="12,0,12,12" Padding="10,0,4,0" CornerRadius="{DynamicResource RowRadiusValue}" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1">
+                <Border Grid.Row="1" Classes="sidebar-field" Margin="12,0,12,12" Padding="10,0,4,0" CornerRadius="{DynamicResource RowRadiusValue}" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}">
                     <Grid ColumnDefinitions="Auto,*,Auto">
                         <Canvas Grid.Column="0" Width="15" Height="15" VerticalAlignment="Center">
                             <Ellipse Width="10" Height="10" Stroke="{DynamicResource TextTertiaryBrush}" StrokeThickness="1.6" />
@@ -900,7 +940,7 @@
                 </ScrollViewer>
 
                 <!-- You, your status and the settings, in a strip under a line. -->
-                <Border Grid.Row="3" x:Name="SettingsAnchor" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0"
+                <Border Grid.Row="3" x:Name="SettingsAnchor" Classes="sidebar-foot" BorderBrush="{DynamicResource DividerBrush}"
                         Padding="12,10" Margin="0" CornerRadius="0"
                         Background="Transparent">
                     <Grid ColumnDefinitions="*,Auto">
@@ -908,10 +948,10 @@
                                 Command="{Binding ToggleStatusPickerCommand}">
                             <Grid ColumnDefinitions="Auto,*">
                                 <Grid Grid.Column="0" Width="28" Height="28">
-                                    <Border CornerRadius="14" Background="{DynamicResource AccentBrush}">
+                                    <Border CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{DynamicResource AccentBrush}">
                                         <Panel>
                                             <TextBlock Text="{Binding CurrentUserInitials}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            <Ellipse Width="28" Height="28" Fill="{Binding MyAvatarImageBrush}" IsVisible="{Binding MyAvatarImageBrush, Converter={x:Static conv:ObjectConverters.IsNotNull}}" />
+                                            <Border Width="28" Height="28" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding MyAvatarImageBrush}" IsVisible="{Binding MyAvatarImageBrush, Converter={x:Static conv:ObjectConverters.IsNotNull}}" />
                                         </Panel>
                                     </Border>
                                     <Ellipse Width="10" Height="10" Fill="{Binding MyPresenceBrush}" Stroke="{DynamicResource BgPanelBrush}" StrokeThickness="2"
@@ -949,6 +989,10 @@
                       HorizontalAlignment="Left" VerticalAlignment="Stretch"
                       Width="6" Margin="-3,0,0,0" Background="Transparent"
                       Cursor="SizeWestEast" ZIndex="1" />
+
+        <!-- The sidebar's shadow over the conversation and its header. -->
+        <views:EdgeShade Grid.Column="1" Classes="relief-only" IsVertical="True" HorizontalAlignment="Left" ZIndex="1"
+                         Shade="{DynamicResource SidebarCastColor}" />
 
         <!-- MAIN CONVERSATION -->
         <Border Grid.Column="1" Background="Transparent" ClipToBounds="True">
@@ -1013,7 +1057,7 @@
                  a shadow over the messages in place of its bottom line;
                  ZIndex keeps that shadow above the messages, declared later.
                  Transparent, not unset, so its empty stretches are hit too. -->
-            <Border Grid.Row="0" ZIndex="1" Background="Transparent" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="{DynamicResource HeaderBorderThickness}"
+            <Border Grid.Row="0" ZIndex="1" Background="{DynamicResource HeaderGroundBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="{DynamicResource HeaderBorderThickness}"
                     BoxShadow="{DynamicResource HeaderShadow}" Padding="16,0" WindowDecorationProperties.ElementRole="TitleBar">
                 <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto">
                     <Path Grid.Column="0" Data="M9 4l-1 16M16 4l-1 16M4 9h16M3 15h16" Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.8"
@@ -1111,6 +1155,10 @@
                 </Grid>
             </Border>
 
+            <!-- The header's shadow on a theme drawn in relief, the sidebar's own at three quarters. -->
+            <views:EdgeShade Grid.Row="1" Grid.RowSpan="4" Classes="relief-only" VerticalAlignment="Top" ZIndex="1"
+                             Shade="{DynamicResource HeaderCastColor}" />
+
             <!-- CHANNEL BOOKMARKS: the links and files pinned under the header,
                  read-only. Absent when the channel has none, so it costs the
                  conversation no height. Scrolls sideways when they don't fit.
@@ -1203,10 +1251,10 @@
                                             <Flyout Placement="RightEdgeAlignedTop">
                                                 <StackPanel Width="220" Spacing="10">
                                                     <StackPanel Orientation="Horizontal" Spacing="10">
-                                                        <Border Width="40" Height="40" CornerRadius="20" Background="{Binding AvatarBrush}">
+                                                        <Border Width="40" Height="40" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarBrush}">
                                                             <Panel>
                                                                 <TextBlock Text="{Binding AuthorInitials}" Foreground="White" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                                <Ellipse Width="40" Height="40" Fill="{Binding AvatarImageBrush}" IsVisible="{Binding AvatarImageBrush, Converter={x:Static conv:ObjectConverters.IsNotNull}}" />
+                                                                <Border Width="40" Height="40" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarImageBrush}" IsVisible="{Binding AvatarImageBrush, Converter={x:Static conv:ObjectConverters.IsNotNull}}" />
                                                             </Panel>
                                                         </Border>
                                                         <StackPanel VerticalAlignment="Center" Spacing="2" MaxWidth="150">
@@ -1236,10 +1284,10 @@
                                              background, so the dot reads as sitting on top of the
                                              photo rather than being part of it. -->
                                         <Panel>
-                                            <Border CornerRadius="18" Background="{Binding AvatarBrush}">
+                                            <Border CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarBrush}">
                                                 <Panel>
                                                     <TextBlock Text="{Binding AuthorInitials}" Foreground="White" FontWeight="Bold" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                    <Ellipse Width="36" Height="36" Fill="{Binding AvatarImageBrush}" IsVisible="{Binding AvatarImageBrush, Converter={x:Static conv:ObjectConverters.IsNotNull}}" />
+                                                    <Border Width="36" Height="36" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarImageBrush}" IsVisible="{Binding AvatarImageBrush, Converter={x:Static conv:ObjectConverters.IsNotNull}}" />
                                                 </Panel>
                                             </Border>
                                             <Ellipse IsVisible="{Binding HasPresence}" Width="11" Height="11" Fill="{Binding PresenceBrush}"
@@ -1507,13 +1555,13 @@
                                             </ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate DataType="models:ReactionItem">
-                                                    <Button Classes="row-button"
+                                                    <Button Classes="row-button reaction"
                                                             ToolTip.Tip="{Binding ReactorsText}"
                                                             PointerEntered="OnReactionPointerEntered"
                                                             Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).ToggleReactionCommand}"
                                                             CommandParameter="{Binding}">
                                                         <!-- Same corners as a selected channel row. -->
-                                                        <Border Background="{Binding Background}" BorderBrush="{Binding BorderBrush}" BorderThickness="1"
+                                                        <Border Classes="reaction-face" Classes.mine="{Binding ReactedByMe}" Background="{Binding Background}" BorderBrush="{Binding BorderBrush}" BorderThickness="1"
                                                                 CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,3">
                                                             <StackPanel Orientation="Horizontal" Spacing="5">
                                                                 <Image Source="{Binding Image}" IsVisible="{Binding Image, Converter={x:Static conv:ObjectConverters.IsNotNull}}"
@@ -1699,8 +1747,8 @@
                        TextTrimming="CharacterEllipsis" />
 
             <!-- The room around the composer. -->
-            <Border Grid.Row="4" Margin="20,10,20,16">
-            <Border x:Name="ComposerFrame" Classes="composer-frame" CornerRadius="{DynamicResource RowRadiusValue}" Background="{DynamicResource CardBgBrush}">
+            <Grid Grid.Row="4" Margin="20,10,20,16" ColumnDefinitions="*,Auto">
+            <Border x:Name="ComposerFrame" Grid.Column="0" Classes="composer-frame" CornerRadius="{DynamicResource RowRadiusValue}" Background="{DynamicResource ComposerGroundBrush}">
                 <StackPanel>
                     <Border IsVisible="{Binding IsEditingMessage}" Background="{DynamicResource BgPanelBrush}" CornerRadius="{DynamicResource RowRadiusValue}" Margin="10,8,10,0" Padding="10,5">
                         <Grid ColumnDefinitions="Auto,*,Auto">
@@ -1756,7 +1804,7 @@
                                             CommandParameter="{Binding}">
                                         <Border Background="{Binding RowBackground}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,5">
                                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <Border Width="22" Height="22" CornerRadius="11" Background="{Binding AvatarBrush}">
+                                                <Border Width="22" Height="22" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarBrush}">
                                                     <TextBlock Text="{Binding Initials}" FontSize="9.5" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>
                                                 <TextBlock Text="{Binding DisplayName}" FontSize="13" VerticalAlignment="Center" />
@@ -1786,13 +1834,13 @@
                          centred on one line of text at any text size. -->
                     <Grid x:Name="ComposerButtons" Grid.Column="1" ColumnDefinitions="Auto,*,Auto" Margin="0,5,6,5" VerticalAlignment="Bottom">
                         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2">
-                            <Button Classes="row-button" Width="28" Height="28" ToolTip.Tip="{Binding T.AttachFile, Source={x:Static loc:Loc.Instance}}"
+                            <Button Classes="row-button tool" Width="28" Height="28" ToolTip.Tip="{Binding T.AttachFile, Source={x:Static loc:Loc.Instance}}"
                                     Command="{Binding AttachFileCommand}">
                                 <Path Data="M21.4 11.1 L12.2 20.3 A5 5 0 0 1 5.1 13.2 L14.1 4.2 A3.5 3.5 0 0 1 19.1 9.2 L10.1 18.2 A2 2 0 0 1 7.3 15.4 L15.4 7.3"
                                       Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.8" StrokeLineCap="Round" Width="17" Height="17" Stretch="Uniform"
                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Button>
-                            <Button Classes="row-button" Width="28" Height="28" ToolTip.Tip="{Binding T.InsertEmoji, Source={x:Static loc:Loc.Instance}}"
+                            <Button Classes="row-button tool" Width="28" Height="28" ToolTip.Tip="{Binding T.InsertEmoji, Source={x:Static loc:Loc.Instance}}"
                                 Command="{Binding OpenComposerEmojiPickerCommand}">
                             <Canvas Width="17" Height="17" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Ellipse Canvas.Left="1" Canvas.Top="1" Width="15" Height="15"
@@ -1803,7 +1851,7 @@
                                       StrokeThickness="1.5" StrokeLineCap="Round" />
                             </Canvas>
                         </Button>
-                            <Button Classes="row-button format-toggle" Width="28" Height="28" ToolTip.Tip="{Binding T.Formatting, Source={x:Static loc:Loc.Instance}}"
+                            <Button Classes="row-button format-toggle tool" Width="28" Height="28" ToolTip.Tip="{Binding T.Formatting, Source={x:Static loc:Loc.Instance}}"
                                     Classes.active="{Binding Settings.ShowFormattingToolbar}"
                                     Command="{Binding ToggleFormattingToolbarCommand}">
                                 <Path Data="M6 19 L12 4.5 L18 19 M8.3 13.5 H15.7" StrokeThickness="1.8"
@@ -1811,7 +1859,7 @@
                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Button>
                         </StackPanel>
-                        <Button Grid.Column="2" Classes="row-button" Margin="6,0,0,0" Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).SendMessageCommand}">
+                        <Button Grid.Column="2" Classes="row-button send-inline" Margin="6,0,0,0" Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).SendMessageCommand}">
                             <Border Width="30" Height="30" CornerRadius="{DynamicResource RowRadiusValue}" Background="{DynamicResource AccentBrush}" BoxShadow="{DynamicResource RaisedShadow}">
                                 <Path Data="M3 11l18-8-8 18-2.5-7.5L3 11z" Fill="{DynamicResource OnAccentBrush}" Width="15" Height="15" Stretch="Uniform"
                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -1821,7 +1869,20 @@
                     </Grid>
                 </StackPanel>
             </Border>
+            <!-- A theme drawn in relief has its Send key beside the composer,
+                 in a hollow of its own, instead of the button above. As tall
+                 as a composer with one line of text (ComposerButtonsAlignment). -->
+            <Border x:Name="SendWell" Grid.Column="1" Classes="send-well relief-only" Margin="12,0,0,0" VerticalAlignment="Bottom"
+                    CornerRadius="5" Padding="3,3,3,6" Background="{DynamicResource ComposerGroundBrush}">
+                <Button Classes="row-button send-key" Width="46" VerticalAlignment="Stretch" VerticalContentAlignment="Stretch"
+                        Command="{Binding SendMessageCommand}">
+                    <Border Classes="send-face" CornerRadius="3">
+                        <Path Data="M3 11l18-8-8 18-2.5-7.5L3 11z" Fill="{DynamicResource SendInkBrush}" Width="15" Height="15" Stretch="Uniform"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Button>
             </Border>
+            </Grid>
         </Grid>
         </Border>
 
@@ -1842,7 +1903,7 @@
                      for the window's buttons, drawn over it while it is open.
                      No close button here: right under the window's own close
                      button, one click too far shut the whole app. -->
-                <Border Grid.Row="0" ZIndex="1" Background="Transparent" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="{DynamicResource HeaderBorderThickness}"
+                <Border Grid.Row="0" ZIndex="1" Background="{DynamicResource HeaderGroundBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="{DynamicResource HeaderBorderThickness}"
                         BoxShadow="{DynamicResource HeaderShadow}" Padding="14,0" WindowDecorationProperties.ElementRole="TitleBar">
                     <!-- The channel name takes only what's left and trims: a group
                          conversation's name lists every member. -->
@@ -1854,6 +1915,10 @@
                         <Border Grid.Column="2" Width="{DynamicResource CaptionReserveWidth}" />
                     </Grid>
                 </Border>
+
+                <!-- The header's shadow on a theme drawn in relief, the sidebar's own at three quarters. -->
+                <views:EdgeShade Grid.Row="1" Grid.RowSpan="2" Classes="relief-only" VerticalAlignment="Top" ZIndex="1"
+                                 Shade="{DynamicResource HeaderCastColor}" />
 
                 <!-- Close: a round button floating at the panel's top right,
                      just under its header, drawn like the "jump to latest"
@@ -1896,10 +1961,10 @@
                                             <Flyout Placement="RightEdgeAlignedTop">
                                                 <StackPanel Width="220" Spacing="10">
                                                     <StackPanel Orientation="Horizontal" Spacing="10">
-                                                        <Border Width="40" Height="40" CornerRadius="20" Background="{Binding AvatarBrush}">
+                                                        <Border Width="40" Height="40" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarBrush}">
                                                             <Panel>
                                                                 <TextBlock Text="{Binding AuthorInitials}" Foreground="White" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                                <Ellipse Width="40" Height="40" Fill="{Binding AvatarImageBrush}" IsVisible="{Binding AvatarImageBrush, Converter={x:Static conv:ObjectConverters.IsNotNull}}" />
+                                                                <Border Width="40" Height="40" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarImageBrush}" IsVisible="{Binding AvatarImageBrush, Converter={x:Static conv:ObjectConverters.IsNotNull}}" />
                                                             </Panel>
                                                         </Border>
                                                         <StackPanel VerticalAlignment="Center" Spacing="2" MaxWidth="150">
@@ -1921,10 +1986,10 @@
                                             </Flyout>
                                         </Button.Flyout>
                                         <Panel>
-                                            <Border CornerRadius="15" Background="{Binding AvatarBrush}">
+                                            <Border CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarBrush}">
                                                 <Panel>
                                                     <TextBlock Text="{Binding AuthorInitials}" Foreground="White" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                    <Ellipse Width="30" Height="30" Fill="{Binding AvatarImageBrush}" IsVisible="{Binding AvatarImageBrush, Converter={x:Static conv:ObjectConverters.IsNotNull}}" />
+                                                    <Border Width="30" Height="30" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarImageBrush}" IsVisible="{Binding AvatarImageBrush, Converter={x:Static conv:ObjectConverters.IsNotNull}}" />
                                                 </Panel>
                                             </Border>
                                             <Ellipse IsVisible="{Binding HasPresence}" Width="10" Height="10" Fill="{Binding PresenceBrush}"
@@ -2031,10 +2096,10 @@
                                                     <Flyout Placement="RightEdgeAlignedTop">
                                                         <StackPanel Width="220" Spacing="10">
                                                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                                                <Border Width="40" Height="40" CornerRadius="20" Background="{Binding AvatarBrush}">
+                                                                <Border Width="40" Height="40" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarBrush}">
                                                                     <Panel>
                                                                         <TextBlock Text="{Binding AuthorInitials}" Foreground="White" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                                        <Ellipse Width="40" Height="40" Fill="{Binding AvatarImageBrush}" IsVisible="{Binding AvatarImageBrush, Converter={x:Static conv:ObjectConverters.IsNotNull}}" />
+                                                                        <Border Width="40" Height="40" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarImageBrush}" IsVisible="{Binding AvatarImageBrush, Converter={x:Static conv:ObjectConverters.IsNotNull}}" />
                                                                     </Panel>
                                                                 </Border>
                                                                 <StackPanel VerticalAlignment="Center" Spacing="2" MaxWidth="150">
@@ -2056,10 +2121,10 @@
                                                     </Flyout>
                                                 </Button.Flyout>
                                                 <Panel>
-                                                    <Border CornerRadius="15" Background="{Binding AvatarBrush}">
+                                                    <Border CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarBrush}">
                                                         <Panel>
                                                             <TextBlock Text="{Binding AuthorInitials}" Foreground="White" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                            <Ellipse Width="30" Height="30" Fill="{Binding AvatarImageBrush}" IsVisible="{Binding AvatarImageBrush, Converter={x:Static conv:ObjectConverters.IsNotNull}}" />
+                                                            <Border Width="30" Height="30" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarImageBrush}" IsVisible="{Binding AvatarImageBrush, Converter={x:Static conv:ObjectConverters.IsNotNull}}" />
                                                         </Panel>
                                                     </Border>
                                                     <Ellipse IsVisible="{Binding HasPresence}" Width="10" Height="10" Fill="{Binding PresenceBrush}"
@@ -2150,7 +2215,7 @@
 
                 <Border Grid.Row="2" Margin="14,10,14,14" Background="Transparent" BorderBrush="Transparent"
                         BorderThickness="0" Padding="0" CornerRadius="0">
-                <Border x:Name="ThreadComposerFrame" Classes="composer-frame" CornerRadius="{DynamicResource RowRadiusValue}" Background="{DynamicResource CardBgBrush}" Padding="10,8">
+                <Border x:Name="ThreadComposerFrame" Classes="composer-frame" CornerRadius="{DynamicResource RowRadiusValue}" Background="{DynamicResource ComposerGroundBrush}" Padding="10,8">
                     <StackPanel Spacing="4">
                         <ItemsControl ItemsSource="{Binding ThreadPendingAttachments}" IsVisible="{Binding ShowThreadPendingAttachments}">
                             <ItemsControl.ItemsPanel>
@@ -2195,7 +2260,7 @@
                                                 CommandParameter="{Binding}">
                                             <Border Background="{Binding RowBackground}" CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,5">
                                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <Border Width="22" Height="22" CornerRadius="11" Background="{Binding AvatarBrush}">
+                                                    <Border Width="22" Height="22" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarBrush}">
                                                         <TextBlock Text="{Binding Initials}" FontSize="9.5" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                     </Border>
                                                     <TextBlock Text="{Binding DisplayName}" FontSize="13" VerticalAlignment="Center" />
@@ -2220,13 +2285,13 @@
                                  AcceptsReturn="True" />
                         <StackPanel x:Name="ThreadComposerButtons" Grid.Column="1" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Left" Margin="6,0,0,0"
                                     VerticalAlignment="Bottom">
-                            <Button Classes="row-button" Width="24" Height="24" ToolTip.Tip="{Binding T.AttachFile, Source={x:Static loc:Loc.Instance}}"
+                            <Button Classes="row-button tool" Width="24" Height="24" ToolTip.Tip="{Binding T.AttachFile, Source={x:Static loc:Loc.Instance}}"
                                     Command="{Binding AttachThreadFileCommand}">
                                 <Path Data="M21.4 11.1 L12.2 20.3 A5 5 0 0 1 5.1 13.2 L14.1 4.2 A3.5 3.5 0 0 1 19.1 9.2 L10.1 18.2 A2 2 0 0 1 7.3 15.4 L15.4 7.3"
                                       Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.8" StrokeLineCap="Round" Width="15" Height="15" Stretch="Uniform"
                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Button>
-                            <Button Classes="row-button" Width="24" Height="24" ToolTip.Tip="{Binding T.InsertEmoji, Source={x:Static loc:Loc.Instance}}"
+                            <Button Classes="row-button tool" Width="24" Height="24" ToolTip.Tip="{Binding T.InsertEmoji, Source={x:Static loc:Loc.Instance}}"
                                 Command="{Binding OpenThreadEmojiPickerCommand}">
                             <Canvas Width="17" Height="17" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Ellipse Canvas.Left="1" Canvas.Top="1" Width="15" Height="15"
@@ -2237,7 +2302,7 @@
                                       StrokeThickness="1.5" StrokeLineCap="Round" />
                             </Canvas>
                         </Button>
-                            <Button Classes="row-button format-toggle" Width="24" Height="24" ToolTip.Tip="{Binding T.Formatting, Source={x:Static loc:Loc.Instance}}"
+                            <Button Classes="row-button format-toggle tool" Width="24" Height="24" ToolTip.Tip="{Binding T.Formatting, Source={x:Static loc:Loc.Instance}}"
                                     Classes.active="{Binding Settings.ShowThreadFormattingToolbar}"
                                     Command="{Binding ToggleThreadFormattingToolbarCommand}">
                                 <Path Data="M6 19 L12 4.5 L18 19 M8.3 13.5 H15.7" StrokeThickness="1.8"
@@ -2370,7 +2435,7 @@
                                             CommandParameter="{Binding}">
                                         <Border CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,7">
                                             <Grid ColumnDefinitions="28,*">
-                                                <Border Grid.Column="0" Width="28" Height="28" CornerRadius="14" Background="{Binding AvatarBrush}">
+                                                <Border Grid.Column="0" Width="28" Height="28" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarBrush}">
                                                     <TextBlock Text="{Binding Initials}" Foreground="White" FontWeight="Bold" FontSize="11"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>
@@ -2506,7 +2571,7 @@
                                             CommandParameter="{Binding}">
                                         <Border CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,7">
                                             <Grid ColumnDefinitions="26,*">
-                                                <Border Grid.Column="0" Width="26" Height="26" CornerRadius="13" Background="{Binding AvatarBrush}" VerticalAlignment="Top">
+                                                <Border Grid.Column="0" Width="26" Height="26" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarBrush}" VerticalAlignment="Top">
                                                     <TextBlock Text="{Binding AuthorInitials}" Foreground="White" FontWeight="Bold" FontSize="10.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>
                                                 <StackPanel Grid.Column="1" Margin="8,0,0,0" Spacing="1">
@@ -2573,7 +2638,7 @@
                                                 CommandParameter="{Binding}">
                                             <Border CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,7">
                                                 <Grid ColumnDefinitions="Auto,*">
-                                                    <Border Grid.Column="0" Width="28" Height="28" CornerRadius="14" Background="{Binding AvatarBrush}" VerticalAlignment="Top" Margin="0,0,8,0">
+                                                    <Border Grid.Column="0" Width="28" Height="28" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarBrush}" VerticalAlignment="Top" Margin="0,0,8,0">
                                                         <TextBlock Text="{Binding AuthorInitials}" Foreground="White" FontWeight="Bold" FontSize="11"
                                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                     </Border>
@@ -2773,7 +2838,7 @@
                                             CommandParameter="{Binding}">
                                         <Border CornerRadius="{DynamicResource RowRadiusValue}" Padding="8,7">
                                             <Grid ColumnDefinitions="28,*,Auto">
-                                                <Border Grid.Column="0" Width="28" Height="28" CornerRadius="14" Background="{Binding AvatarBrush}">
+                                                <Border Grid.Column="0" Width="28" Height="28" CornerRadius="{DynamicResource AvatarRadiusValue}" Background="{Binding AvatarBrush}">
                                                     <TextBlock Text="{Binding Initials}" Foreground="White" FontWeight="Bold" FontSize="11"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>

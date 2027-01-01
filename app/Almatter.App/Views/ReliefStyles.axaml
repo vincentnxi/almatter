@@ -1,0 +1,179 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:Almatter.App.Views">
+
+    <!-- The main window drawn in relief (the Cadran theme): keys with a
+         thickness, hollows, a lamp on the selected channel.
+
+         Everything here hangs on the "relief" class, which ThemeResources.ApplyRelief
+         puts on the window's AppGrid: absent under every other theme and
+         in performance mode, which then look exactly as without this file.
+         The colours and shadows are resources set in the same place.
+
+         A key sinks by its own thickness when pressed: it moves down and its
+         side disappears, so its bottom edge stays where it was. -->
+
+    <Style Selector="Grid.relief :is(Control).relief-only">
+        <Setter Property="IsVisible" Value="True" />
+    </Style>
+
+    <!-- SIDEBAR -->
+    <Style Selector="Grid.relief Border.sidebar-ground">
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Grid.relief Border.sidebar-foot">
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Grid.relief Border.sidebar-field">
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="BoxShadow" Value="{DynamicResource SidebarWellShadow}" />
+    </Style>
+
+    <!-- Three pixels under each row for its key's side; taken back from the
+         row's own padding, so the list is no longer than usual. -->
+    <Style Selector="Grid.relief Border.channel-fill">
+        <Setter Property="Padding" Value="10,6,8,6" />
+    </Style>
+    <Style Selector="Grid.relief Border.direct-fill">
+        <Setter Property="Padding" Value="10,5,8,5" />
+    </Style>
+    <Style Selector="Grid.relief Button.channel-row">
+        <Setter Property="Margin" Value="0,0,0,3" />
+    </Style>
+
+    <Style Selector="Grid.relief Button.sidebar-row">
+        <Setter Property="RenderTransform" Value="translateY(0px)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.07" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <!-- At rest a row is only its text; under the pointer or the keyboard it is a key. -->
+    <Style Selector="Grid.relief Button.sidebar-row:pointerover /template/ ContentPresenter">
+        <Setter Property="BoxShadow" Value="{DynamicResource KeyShadow}" />
+    </Style>
+    <Style Selector="Grid.relief Button.sidebar-row:focus-visible">
+        <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
+    </Style>
+    <Style Selector="Grid.relief Button.sidebar-row:focus-visible /template/ ContentPresenter">
+        <Setter Property="BoxShadow" Value="{DynamicResource KeyShadow}" />
+    </Style>
+    <Style Selector="Grid.relief Button.sidebar-row:pressed">
+        <Setter Property="RenderTransform" Value="translateY(2px)" />
+    </Style>
+    <Style Selector="Grid.relief Button.sidebar-row:pressed /template/ ContentPresenter">
+        <Setter Property="BoxShadow" Value="{DynamicResource KeyPressedShadow}" />
+    </Style>
+    <Style Selector="Grid.relief Button.sidebar-row:pressed Border.sidebar-row-fill.selected">
+        <Setter Property="BoxShadow" Value="{DynamicResource KeyPressedShadow}" />
+    </Style>
+
+    <!-- The lamp comes on just after the key is back up. -->
+    <Style Selector="Grid.relief views|SelectionLamp.lamp.on">
+        <Setter Property="IsVisible" Value="True" />
+        <Setter Property="Margin" Value="8,-2,-2,-2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Style.Animations>
+            <Animation Duration="0:0:0.24" Easing="CubicEaseOut" FillMode="Both">
+                <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
+                <KeyFrame Cue="30%"><Setter Property="Opacity" Value="0" /></KeyFrame>
+                <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+
+    <!-- REACTIONS -->
+    <Style Selector="Grid.relief Button.reaction">
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Margin" Value="0,0,0,2" />
+    </Style>
+    <Style Selector="Grid.relief Button.reaction /template/ ContentPresenter">
+        <Setter Property="ClipToBounds" Value="False" />
+    </Style>
+    <Style Selector="Grid.relief Border.reaction-face">
+        <Setter Property="BoxShadow" Value="{DynamicResource SmallKeyShadow}" />
+        <Setter Property="RenderTransform" Value="translateY(0px)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.07" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.relief Button.reaction:pressed Border.reaction-face, Grid.relief Border.reaction-face.mine">
+        <Setter Property="BoxShadow" Value="{DynamicResource SmallKeyPressedShadow}" />
+        <Setter Property="RenderTransform" Value="translateY(2px)" />
+    </Style>
+
+    <!-- COMPOSERS -->
+    <Style Selector="Grid.relief Border.composer-frame">
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="BoxShadow" Value="{DynamicResource WellShadow}" />
+    </Style>
+    <Style Selector="Grid.relief Border.composer-frame:focus-within">
+        <Setter Property="BoxShadow" Value="{DynamicResource WellFocusShadow}" />
+    </Style>
+    <Style Selector="Grid.relief Border.composer-frame.drop-target">
+        <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <!-- "Écrire à…" leaves as soon as the caret is in the field, not at the first letter. -->
+    <Style Selector="Grid.relief Border.composer-frame TextBox.composer:focus /template/ TextBlock#PART_Placeholder">
+        <Setter Property="Opacity" Value="0" />
+    </Style>
+
+    <!-- The tools are plain icons at rest, and small keys under the pointer. -->
+    <Style Selector="Grid.relief Border.composer-frame Button.row-button.tool">
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="CornerRadius" Value="{DynamicResource RowRadiusValue}" />
+    </Style>
+    <Style Selector="Grid.relief Border.composer-frame Button.row-button.tool /template/ ContentPresenter">
+        <Setter Property="ClipToBounds" Value="False" />
+    </Style>
+    <!-- The formatting row is cut at the buttons' own height: room for the key's side. -->
+    <Style Selector="Grid.relief Border.composer-frame Button.format-button /template/ ContentPresenter">
+        <Setter Property="Margin" Value="0,0,0,2" />
+    </Style>
+    <Style Selector="Grid.relief Border.composer-frame Button.row-button.tool:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ToolHoverBrush}" />
+    </Style>
+    <Style Selector="Grid.relief Border.composer-frame Button.row-button.tool:pointerover /template/ ContentPresenter">
+        <Setter Property="BoxShadow" Value="{DynamicResource SmallKeyShadow}" />
+    </Style>
+    <Style Selector="Grid.relief Border.composer-frame Button.row-button.tool:pressed /template/ ContentPresenter">
+        <Setter Property="BoxShadow" Value="{DynamicResource SmallKeyPressedShadow}" />
+    </Style>
+    <Style Selector="Grid.relief Border.composer-frame Button.format-toggle.active">
+        <Setter Property="Background" Value="{DynamicResource ToolDownBrush}" />
+    </Style>
+    <Style Selector="Grid.relief Border.composer-frame Button.format-toggle.active /template/ ContentPresenter">
+        <Setter Property="BoxShadow" Value="{DynamicResource SmallKeyPressedShadow}" />
+    </Style>
+
+    <!-- SEND: a thick key in its own hollow, beside the composer -->
+    <Style Selector="Grid.relief Button.send-inline">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Grid.relief Border.send-well">
+        <Setter Property="BoxShadow" Value="{DynamicResource WellShadow}" />
+    </Style>
+    <Style Selector="Grid.relief Button.send-key">
+        <Setter Property="ClipToBounds" Value="False" />
+    </Style>
+    <Style Selector="Grid.relief Button.send-key /template/ ContentPresenter">
+        <Setter Property="ClipToBounds" Value="False" />
+    </Style>
+    <Style Selector="Grid.relief Border.send-face">
+        <Setter Property="Background" Value="{DynamicResource SendFaceBrush}" />
+        <Setter Property="BoxShadow" Value="{DynamicResource SendShadow}" />
+        <Setter Property="RenderTransform" Value="translateY(0px)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.07" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Grid.relief Button.send-key:pressed Border.send-face">
+        <Setter Property="BoxShadow" Value="{DynamicResource SendPressedShadow}" />
+        <Setter Property="RenderTransform" Value="translateY(3px)" />
+    </Style>
+</Styles>

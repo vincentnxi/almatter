@@ -63,9 +63,9 @@ fraction of that, and to stay usable on older machines.
   message) through the desktop's notification service, the session kept in the desktop's
   keyring, colour emoji.
 - **Appearance** — light and dark themes (or follow Windows), six accent colours, a
-  reduced-contrast mode, ten named colour themes (Aube and Crépuscule on a gradient, Salon in
-  slate greys, light or dark, Nord, Escale in navy and tangerine, Cardamome, Automne in warm fog greys with a rust, gold or moss accent, Papier in warm paper and stone greys, Graphite, light with a dark sidebar or dark, Sapin in pine greens and copper, light with a pine sidebar or dark), message text size set to the half point, a choice
-  between the official client's Open Sans, Lato and the system UI font, and between the
+  reduced-contrast mode, eleven named colour themes (Aube and Crépuscule on a gradient, Salon in
+  slate greys, light or dark, Nord, Escale in navy and tangerine, Cardamome, Automne in warm fog greys with a rust, gold or moss accent, Papier in warm paper and stone greys, Graphite, light with a dark sidebar or dark, Sapin in pine greens and copper, light with a pine sidebar or dark, Cadran, light or dark grey with an anthracite sidebar and controls in relief), message text size set to the half point, a choice
+  between the official client's Open Sans, Lato, IBM Plex Sans and the system UI font, and between the
   system's emoji and Twemoji. A "new" line marks where the unread messages start, and
   messages that mention you stand out. The settings open in a window of their own, where
   you can also change your first name, last name and nickname.
@@ -280,7 +280,7 @@ approach for macOS.
 
 Almatter is released under the [MIT License](LICENSE).
 
-It bundles the Open Sans and Lato fonts under the SIL Open Font License 1.1, and
+It bundles the Open Sans, Lato and IBM Plex Sans fonts under the SIL Open Font License 1.1, and
 the Twemoji graphics (Copyright Twitter, Inc and other contributors) under CC-BY 4.0, turned
 into a colour font. Its emoji shortcode table is generated from emoji-data (MIT) — see
 [licenses/](licenses/).
@@ -352,10 +352,10 @@ rester utilisable sur des machines anciennes.
   ouvre le message) par le service de notifications du bureau, la session gardée dans le
   trousseau du bureau, les émojis en couleur.
 - **Apparence** — thèmes clair et sombre (ou celui de Windows), six couleurs
-  d'accentuation, mode contraste réduit, dix thèmes de couleurs (Aube et Crépuscule en
-  dégradé, Salon en gris ardoise, clair ou sombre, Nord, Escale en bleu marine et mandarine, Cardamome, Automne en gris chauds de brume avec un accent rouille, or ou mousse, Papier en gris chauds de papier et de pierre, Graphite, clair à colonne sombre ou sombre, Sapin en vert sapin et cuivre, clair à colonne vert sapin ou sombre), taille du texte des
+  d'accentuation, mode contraste réduit, onze thèmes de couleurs (Aube et Crépuscule en
+  dégradé, Salon en gris ardoise, clair ou sombre, Nord, Escale en bleu marine et mandarine, Cardamome, Automne en gris chauds de brume avec un accent rouille, or ou mousse, Papier en gris chauds de papier et de pierre, Graphite, clair à colonne sombre ou sombre, Sapin en vert sapin et cuivre, clair à colonne vert sapin ou sombre, Cadran, gris clair ou sombre à colonne anthracite et commandes en relief), taille du texte des
   messages réglable au demi-point, choix entre Open Sans (la police du client officiel),
-  Lato et la police système, entre les émojis du système et Twemoji. Une ligne
+  Lato, IBM Plex Sans et la police système, entre les émojis du système et Twemoji. Une ligne
   « nouveau » marque le début des messages non lus, et les messages qui vous mentionnent
   ressortent. Les réglages s'ouvrent dans une fenêtre à part, où vous pouvez aussi
   changer vos prénom, nom et surnom.
@@ -580,7 +580,7 @@ macOS. Ce qui est propre à chaque système est recensé dans
 
 Almatter est distribué sous [licence MIT](LICENSE).
 
-Il embarque les polices Open Sans et Lato, sous SIL Open Font License 1.1, et
+Il embarque les polices Open Sans, Lato et IBM Plex Sans, sous SIL Open Font License 1.1, et
 les images Twemoji (Copyright Twitter, Inc et autres contributeurs), sous CC-BY 4.0,
 converties en police couleur. Sa table de raccourcis emoji est générée à partir
 d'emoji-data (MIT) — voir [licenses/](licenses/).

@@ -38,6 +38,9 @@ public static class ColorTokens
     public static IBrush CardBg { get; private set; } = Solid(ThemeDefinition.Light.CardBg);
     public static IBrush Divider { get; private set; } = Solid(ThemeDefinition.Light.Divider);
 
+    /// <summary>The current theme's relief colours, or null on a theme that only changes colours.</summary>
+    public static ReliefColors? Relief => Theme.Relief;
+
     // The sidebar rows' colours: the ones above, except on a theme whose
     // sidebar has its own (ThemeDefinition.Sidebar, Graphite).
     public static IBrush SidebarAccentSoft { get; private set; } = AccentSoft;

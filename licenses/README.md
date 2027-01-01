@@ -10,6 +10,10 @@ Bundled third-party assets keep their own licences, reproduced here:
 - `Lato-OFL.txt` — Lato (`app/Almatter.App/Assets/Fonts/Lato-Regular.ttf` and
   `Lato-Bold.ttf`), SIL Open Font License 1.1. Offered as a third typeface in
   the settings.
+- `IBMPlexSans-OFL.txt` — IBM Plex Sans (`app/Almatter.App/Assets/PlexFont/`,
+  regular, semi-bold and bold), SIL Open Font License 1.1, Copyright IBM Corp.,
+  with Reserved Font Name "Plex". Taken unmodified from
+  https://github.com/IBM/plex. Offered as a fourth typeface in the settings.
 - `Twemoji-CC-BY-4.0.txt` — Twemoji graphics
   (`app/Almatter.App/Assets/EmojiFont/TwemojiAlmatter.ttf`), Copyright Twitter,
   Inc and other contributors, licensed under CC-BY 4.0

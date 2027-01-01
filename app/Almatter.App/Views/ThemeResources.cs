@@ -13,7 +13,8 @@ namespace Almatter.App.Views;
 ///
 /// Only colours vary from one theme to the next: every theme keeps
 /// Almatter's own layout, shapes and fonts, which are written into the
-/// windows' XAML.
+/// windows' XAML. Cadran alone is also drawn in relief, in the main window
+/// (ApplyRelief and ReliefStyles.axaml).
 /// </summary>
 internal static class ThemeResources
 {
@@ -154,13 +155,16 @@ internal static class ThemeResources
             : BoxShadows.Parse(theme.IsDark ? "0 10 18 -8 #BF000000, 0 2 4 -1 #59000000" : "0 8 16 -8 #47101114, 0 1 3 0 #14101114");
         resources["HeaderBorderThickness"] = new Thickness(0, 0, 0, headerShadow ? 0 : 1);
 
+        ApplyRelief(window, theme, isMainWindow && shadows);
+
         // The red "Nouveau" rule (its label white, or near black on a red too
         // light for white text), and a message naming the reader tinted with
         // the palette's warm "away" colour.
         resources["NewMarkerBrush"] = ColorTokens.Solid(theme.DangerHex);
         resources["OnNewMarkerBrush"] = ColorTokens.Solid(ContrastWithWhite(theme.DangerHex) >= 4.5 ? "#FFFFFF" : "#14161A");
-        resources["MentionRowBrush"] = ColorTokens.Solid((theme.IsDark ? "#1A" : "#24") + theme.PresenceAwayHex[1..]);
-        resources["MentionBarBrush"] = ColorTokens.Solid(theme.PresenceAwayHex);
+        resources["MentionRowBrush"] = theme.Relief is { } tinted ? ColorTokens.Solid(tinted.Mention)
+            : ColorTokens.Solid((theme.IsDark ? "#1A" : "#24") + theme.PresenceAwayHex[1..]);
+        resources["MentionBarBrush"] = theme.Relief is not null ? ColorTokens.Accent : ColorTokens.Solid(theme.PresenceAwayHex);
 
         // Not a palette token, but it travels the same path: one resource
         // the whole window inherits from, swapped live when the choice changes.
@@ -174,6 +178,68 @@ internal static class ThemeResources
         // the solid colour is what shows for every other theme.
         window.Background = ColorTokens.Solid(theme.BgApp);
         window.Foreground = ColorTokens.TextPrimary;
+    }
+
+    /// <summary>
+    /// What a theme drawn in relief (ThemeDefinition.Relief) changes beyond
+    /// its palette. <paramref name="inRelief"/> is false in performance mode:
+    /// the theme then keeps its colours and corners, and every shape is flat.
+    /// The styles that use these resources are in ReliefStyles.axaml, and
+    /// only apply while AppGrid has the "relief" class.
+    /// </summary>
+    private static void ApplyRelief(Window window, ThemeDefinition theme, bool inRelief)
+    {
+        var resources = window.Resources;
+        var relief = theme.Relief;
+
+        resources["AvatarRadiusValue"] = new CornerRadius(relief is null ? 20 : theme.RowRadius);
+        resources["BadgeRadiusValue"] = new CornerRadius(relief is null ? 9 : 2);
+        resources["HeaderGroundBrush"] = relief is null ? Brushes.Transparent : ColorTokens.Solid(relief.Header);
+        resources["ComposerGroundBrush"] = relief is null ? ColorTokens.CardBg : ColorTokens.Solid(theme.BgRail);
+        resources["ToolHoverBrush"] = relief is null ? resources["BgHoverBrush"] : ColorTokens.Solid(relief.Key);
+
+        inRelief &= relief is not null;
+        window.FindControl<Grid>("AppGrid")?.Classes.Set("relief", inRelief);
+        if (!inRelief || relief is null)
+        {
+            return;
+        }
+
+        // The headers' shadow is an EdgeShade here, like the sidebar's.
+        resources["HeaderShadow"] = default(BoxShadows);
+        resources["SidebarCastColor"] = Color.Parse(relief.SidebarCast);
+        resources["HeaderCastColor"] = Color.Parse(relief.HeaderCast);
+        resources["DotGridColor"] = Color.Parse(relief.Dots);
+
+        // A key: light along its top, and its side, seen from above, below it.
+        resources["KeyShadow"] = BoxShadows.Parse($"inset 0 1 0 0 {relief.KeyTop}, 0 2 0 0 {relief.KeySide}");
+        resources["KeyPressedShadow"] = BoxShadows.Parse("inset 0 1 2 0 #66000000");
+        resources["SelectedRowShadow"] = BoxShadows.Parse(
+            $"inset 0 1 0 0 {relief.SelectedKeyTop}, 0 2 0 0 {relief.KeySide}, 0 3 4 0 #55000000");
+        resources["SmallKeyShadow"] = BoxShadows.Parse($"inset 0 1 0 0 #1FFFFFFF, 0 2 0 0 {relief.KeyEdge}");
+        resources["SmallKeyPressedShadow"] = BoxShadows.Parse($"inset 0 1 2 0 {relief.WellShade}");
+        resources["ToolDownBrush"] = ColorTokens.Solid(relief.WellLine);
+
+        // A hollow: shade under its top edge, light on its bottom one.
+        string Well(int drop, int blur) =>
+            $"inset 0 {drop} {blur} 0 {relief.WellShade}, inset 0 0 0 1 {relief.WellLine}, 0 1 0 0 {relief.WellEdge}";
+        resources["WellShadow"] = BoxShadows.Parse(Well(2, 4));
+        resources["WellFocusShadow"] = BoxShadows.Parse(Well(3, 6));
+        resources["SidebarWellShadow"] = BoxShadows.Parse($"inset 0 2 4 0 #66000000, 0 1 0 0 {relief.KeyTop}");
+
+        resources["SendFaceBrush"] = new LinearGradientBrush
+        {
+            StartPoint = RelativePoint.TopLeft,
+            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            GradientStops =
+            {
+                new GradientStop(Color.Parse(relief.SendTop), 0),
+                new GradientStop(Color.Parse(relief.SendBottom), 1),
+            },
+        };
+        resources["SendInkBrush"] = ColorTokens.Solid(relief.SendInk);
+        resources["SendShadow"] = BoxShadows.Parse($"inset 0 1 0 0 #3DFFFFFF, 0 3 0 0 {relief.SendSide}, 0 4 4 0 #66000000");
+        resources["SendPressedShadow"] = BoxShadows.Parse("inset 0 1 0 0 #1FFFFFFF, 0 0 1 0 #88000000");
     }
 
     /// <summary>The resources a theme with its own sidebar colours overrides inside the sidebar.</summary>

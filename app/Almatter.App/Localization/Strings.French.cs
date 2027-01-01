@@ -201,6 +201,7 @@ public sealed partial class Strings
         ThemeHintSalon = "Salon suit le mode choisi ci-dessous, avec sa propre couleur d'accent.",
         ThemeHintGraphite = "Graphite suit le mode choisi ci-dessous, avec son rouge : colonne sombre et conversation claire, ou tout en sombre.",
         ThemeHintSapin = "Sapin suit le mode choisi ci-dessous, avec son cuivre : colonne vert sapin et conversation claire, ou tout en vert sombre.",
+        ThemeHintCadran = "Cadran suit le mode choisi ci-dessous, avec le rouge de Graphite : touches et champs en relief, sauf en mode performances.",
         ThemeHintAutumn = "Automne fixe le mode et le contraste ; choisissez sa couleur d'accent ci-dessous. Choisissez « Almatter » pour retrouver vos réglages.",
         AutumnAccentRust = "Rouille",
         AutumnAccentGold = "Or",

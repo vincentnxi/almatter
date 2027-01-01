@@ -14,7 +14,7 @@ public sealed partial class NamedThemeOption : ObservableObject
 {
     public required AppNamedTheme Theme { get; init; }
 
-    /// <summary>Null for the "Almatter", "Salon", "Graphite" and "Sapin" rows, which follow the user's settings rather than being one fixed palette.</summary>
+    /// <summary>Null for the "Almatter", "Salon", "Graphite", "Sapin" and "Cadran" rows, which follow the user's settings rather than being one fixed palette.</summary>
     public NamedPalette? Palette { get; init; }
 
     public string Name => Palette?.Name ?? Theme switch
@@ -22,13 +22,14 @@ public sealed partial class NamedThemeOption : ObservableObject
         AppNamedTheme.Salon => "Salon",
         AppNamedTheme.Graphite => "Graphite",
         AppNamedTheme.Sapin => "Sapin",
+        AppNamedTheme.Cadran => "Cadran",
         _ => "Almatter",
     };
 
-    // "Light or dark": Salon, Graphite and Sapin follow the mode.
+    // "Light or dark": Salon, Graphite, Sapin and Cadran follow the mode.
     public string Tag => Palette is not null
         ? Palette.IsDark ? Loc.S.ThemeDark : Loc.S.ThemeLight
-        : Theme is AppNamedTheme.Salon or AppNamedTheme.Graphite or AppNamedTheme.Sapin ? Loc.S.ThemeFollowsModeTag
+        : Theme is AppNamedTheme.Salon or AppNamedTheme.Graphite or AppNamedTheme.Sapin or AppNamedTheme.Cadran ? Loc.S.ThemeFollowsModeTag
         : Loc.S.ThemeAlmatterTag;
 
     [ObservableProperty]

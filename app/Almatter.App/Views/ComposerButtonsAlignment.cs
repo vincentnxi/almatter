@@ -19,11 +19,12 @@ namespace Almatter.App.Views;
 /// </summary>
 internal static class ComposerButtonsAlignment
 {
-    public static void Attach(TextBox box, Control buttons)
+    /// <param name="oneLineTall">Kept as tall as the composer with a single line of text: the Send key beside it, on a theme drawn in relief.</param>
+    public static void Attach(TextBox box, Control buttons, Control? oneLineTall = null)
     {
         // Background priority: after the text box has laid its text out
         // again, so the line height read is the current one.
-        void Schedule() => Dispatcher.UIThread.Post(() => Align(box, buttons), DispatcherPriority.Background);
+        void Schedule() => Dispatcher.UIThread.Post(() => Align(box, buttons, oneLineTall), DispatcherPriority.Background);
 
         box.TemplateApplied += (_, _) => Schedule();
         box.PropertyChanged += (_, e) =>
@@ -37,12 +38,14 @@ internal static class ComposerButtonsAlignment
         Schedule();
     }
 
-    private static void Align(TextBox box, Control buttons)
+    private static void Align(TextBox box, Control buttons, Control? oneLineTall)
     {
         var lines = box.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault()?.TextLayout.TextLines;
         var buttonsHeight = buttons.Bounds.Height;
         if (lines is null || lines.Count == 0 || buttonsHeight <= 0)
             return;
+
+        oneLineTall?.Height = Math.Ceiling(lines[^1].Height + box.Padding.Top + box.Padding.Bottom);
 
         // Negative when the line is shorter than the buttons: they then
         // overhang the text box evenly above and below, still centred.

@@ -390,7 +390,7 @@
 
                     <!-- Only the settings the chosen theme actually uses are
                          shown: all of them for Almatter's own palette, mode
-                         and contrast for Salon, Graphite and Sapin, none for a
+                         and contrast for Salon, Graphite, Sapin and Cadran, none for a
                          fixed-palette theme, which decides them itself. The
                          hidden ones keep their saved values. -->
                     <Border Classes="separator" IsVisible="{Binding ShowModeAndContrast}" />

@@ -19,6 +19,9 @@ public enum AppFontChoice
 
     /// <summary>Lato — a little narrower than Open Sans, with a much firmer bold. Bundled in two weights only, regular and bold: it has no semi-bold, so semi-bold labels draw in bold.</summary>
     Lato = 2,
+
+    /// <summary>IBM Plex Sans — drier and more technical, at home with the Cadran theme. Bundled in three weights: regular, semi-bold and bold.</summary>
+    Plex = 3,
 }
 
 /// <summary>The font stacks, and how a choice maps to one.</summary>
@@ -43,6 +46,14 @@ public static class AppFonts
     /// and Polish only; anything else falls through to the rest of the stack.
     /// </summary>
     public const string LatoStack = "avares://Almatter/Assets/Fonts#Lato,Segoe UI Variable Text,Segoe UI,Inter";
+
+    /// <summary>
+    /// Bundled under the SIL OFL 1.1 (see licenses/IBMPlexSans-OFL.txt), from
+    /// IBM's own repository, unmodified: "Plex" is a reserved name, so a
+    /// trimmed copy couldn't keep it. In a folder of its own for the reason
+    /// given at <see cref="TwemojiFamily"/>: only whoever picks it loads it.
+    /// </summary>
+    public const string PlexStack = "avares://Almatter/Assets/PlexFont#IBM Plex Sans,Segoe UI Variable Text,Segoe UI,Inter";
 
     /// <summary>
     /// Twemoji's artwork (CC-BY 4.0, see licenses/Twemoji-CC-BY-4.0.txt),
@@ -102,6 +113,7 @@ public static class AppFonts
     {
         AppFontChoice.System => SystemStack,
         AppFontChoice.Lato => LatoStack,
+        AppFontChoice.Plex => PlexStack,
         _ => MattermostStack,
     };
 

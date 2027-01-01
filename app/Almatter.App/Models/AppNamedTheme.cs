@@ -11,7 +11,8 @@ namespace Almatter.App.Models;
 /// app falls back to its own.
 ///
 /// Every theme only changes colours: the layout, shapes, fonts and
-/// behaviour are Almatter's own under all of them.
+/// behaviour are Almatter's own under all of them. Cadran is the one
+/// exception: it also draws the main window in relief.
 /// </summary>
 public enum AppNamedTheme
 {
@@ -64,4 +65,13 @@ public enum AppNamedTheme
     /// see ThemeDefinition.Sapin.
     /// </summary>
     Sapin = 19,
+
+    /// <summary>
+    /// An anthracite sidebar casting its shadow on a light or dark grey
+    /// conversation, with Graphite's red, drawn in relief: keys with a
+    /// thickness, hollows and a lamp (<see cref="ThemeDefinition.Relief"/>).
+    /// Follows the mode and the contrast setting. Not in
+    /// <see cref="NamedThemes.All"/>: see ThemeDefinition.Cadran.
+    /// </summary>
+    Cadran = 20,
 }

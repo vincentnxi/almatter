@@ -8,11 +8,12 @@ namespace Almatter.App.Models;
 public sealed partial class FontChoiceOption : ObservableObject
 {
     public required AppFontChoice Choice { get; init; }
-    /// <summary>"Mattermost" and "Lato" are names, the same in every language.</summary>
+    /// <summary>"Mattermost", "Lato" and "IBM Plex Sans" are names, the same in every language.</summary>
     public string Name => Choice switch
     {
         AppFontChoice.System => Loc.S.FontSystem,
         AppFontChoice.Lato => "Lato",
+        AppFontChoice.Plex => "IBM Plex Sans",
         _ => "Mattermost",
     };
 

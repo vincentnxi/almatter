@@ -187,7 +187,8 @@ public partial class MainWindow : Window
         // TextBox already marked it handled by the time it would fire.
         ComposerFormattingToolbar.Target = ComposerBox;
         ThreadFormattingToolbar.Target = ThreadComposerBox;
-        ComposerButtonsAlignment.Attach(ComposerBox, ComposerButtons);
+        ComposerButtonsAlignment.Attach(ComposerBox, ComposerButtons, SendWell);
+        _softCarets = [new SoftCaret(ComposerBox), new SoftCaret(ThreadComposerBox)];
         ComposerButtonsAlignment.Attach(ThreadComposerBox, ThreadComposerButtons);
         ComposerBox.AddHandler(KeyDownEvent, OnComposerKeyDown, RoutingStrategies.Tunnel);
         ThreadComposerBox.AddHandler(KeyDownEvent, OnThreadComposerKeyDown, RoutingStrategies.Tunnel);
@@ -1240,6 +1241,8 @@ public partial class MainWindow : Window
     private BottomFollower? _messagesFollower;
     private BottomFollower? _threadFollower;
 
+    private readonly SoftCaret[] _softCarets;
+
     /// <summary>
     /// Scrolls a specific message row into view (centered) after a "jump to
     /// this message" from a search result, a link or a pin — the row may be
@@ -1732,5 +1735,15 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Window.Resources entries bound via DynamicResource pick up the new palette live — see ThemeResources.</summary>
-    private void ApplyThemeResources(MainViewModel vm) => ThemeResources.Apply(this, vm.Settings, isMainWindow: true);
+    private void ApplyThemeResources(MainViewModel vm)
+    {
+        ThemeResources.Apply(this, vm.Settings, isMainWindow: true);
+        // A caret that fades, on a theme drawn in relief.
+        Avalonia.Media.Color? colour = AppGrid.Classes.Contains("relief")
+            && Models.ColorTokens.AccentText is Avalonia.Media.ISolidColorBrush accent ? accent.Color : null;
+        foreach (var caret in _softCarets)
+        {
+            caret.Use(colour);
+        }
+    }
 }

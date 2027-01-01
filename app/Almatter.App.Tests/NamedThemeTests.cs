@@ -148,6 +148,82 @@ public class NamedThemeTests
         }
     }
 
+    [Theory]
+    [InlineData(AppThemeMode.Light, false)]
+    [InlineData(AppThemeMode.Dark, true)]
+    public void CadranFollowsTheMode(AppThemeMode mode, bool expectDark)
+    {
+        var theme = ThemeDefinition.Resolve(mode, systemPrefersDark: !expectDark, named: AppNamedTheme.Cadran);
+        Assert.Equal(expectDark, theme.IsDark);
+        Assert.Equal("#BC3F3A", theme.AccentHex);
+        Assert.Null(NamedThemes.Find(AppNamedTheme.Cadran));
+    }
+
+    // Cadran is the only theme that changes shapes, and reduced contrast
+    // must not lose them on the way.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OnlyCadranIsInRelief(bool reducedContrast)
+    {
+        foreach (var named in Enum.GetValues<AppNamedTheme>())
+        {
+            var theme = ThemeDefinition.Resolve(AppThemeMode.Dark, true, reducedContrast, named: named);
+            Assert.Equal(named == AppNamedTheme.Cadran, theme.Relief is not null);
+        }
+    }
+
+    // Cadran in both modes, with and without reduced contrast: every text
+    // colour on every ground it is drawn on, the keys included.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void CadranTextIsReadable(bool dark, bool reducedContrast)
+    {
+        var t = ThemeDefinition.Resolve(dark ? AppThemeMode.Dark : AppThemeMode.Light, dark, reducedContrast, named: AppNamedTheme.Cadran);
+        var s = t.Sidebar!;
+        var r = t.Relief!;
+        var mention = Over(r.Mention, t.BgApp);
+        (string Fore, string Back, string What, double Floor)[] pairs =
+        [
+            (t.TextPrimary, t.BgApp, "text", 4.5),
+            (t.TextPrimary, t.BgRail, "text in the composer", 4.5),
+            (t.TextPrimary, mention, "text of a mention", 4.5),
+            (t.TextPrimary, r.Header, "channel name", 4.5),
+            (t.TextSecondary, t.BgApp, "secondary", 4.5),
+            (t.TextSecondary, t.BgRail, "tools", 4.5),
+            (t.TextSecondary, r.Header, "secondary in the header", 4.5),
+            (t.TextSecondary, r.Key, "reaction count", 4.5),
+            (r.LatchedInk, r.Latched, "own reaction count", 4.5),
+            (t.TextTertiary, t.BgApp, "tertiary", 4.5),
+            (t.TextTertiary, t.BgRail, "tertiary in the composer", 4.5),
+            (t.TextTertiary, t.CardBg, "tertiary on a card", 4.5),
+            (t.TextTertiary, mention, "time of a mention", 4.5),
+            (t.TextTertiary, r.Header, "tertiary in the header", 4.5),
+            (t.AccentDeepHex!, t.BgApp, "red text", 4.5),
+            (t.AccentDeepHex!, t.BgRail, "red text in the composer", 4.5),
+            (t.AccentDeepHex!, t.CardBg, "red text on a card", 4.5),
+            (t.AccentDeepHex!, mention, "red text on a mention", 4.5),
+            (t.DangerHex, t.BgApp, "danger", 4.5),
+            (t.OnAccentHex, t.AccentHex, "on the red", 4.5),
+            (s.TextPrimary, s.Bg, "sidebar text", 4.5),
+            (s.TextSecondary, s.Bg, "sidebar secondary", 4.5),
+            (s.TextSecondary, s.Hover, "secondary on a key", 4.5),
+            (s.TextTertiary, s.Bg, "sidebar tertiary", 4.5),
+            (s.TextTertiary, s.Rail, "search placeholder", 4.5),
+            (s.TextTertiary, s.Hover, "tertiary on a key", 4.5),
+            (s.AccentInk, s.AccentSoft, "selected row", 4.5),
+            (r.SendInk, r.SendTop, "Send arrow", 3),
+            (r.SendInk, r.SendBottom, "Send arrow", 3),
+        ];
+        foreach (var (fore, back, what, floor) in pairs)
+        {
+            Assert.True(Contrast(fore, back) >= floor, $"{what}: {Contrast(fore, back):0.00}:1");
+        }
+    }
+
     // Automne with each of its three accents: every text colour on every
     // ground it is drawn on, as ThemeDefinition and its sidebar resolve them.
     [Theory]
@@ -217,6 +293,15 @@ public class NamedThemeTests
         "SelectedInk" => p.SelectedInk!,
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
+
+    /// <summary>A "#AARRGGBB" tint laid over an opaque ground.</summary>
+    private static string Over(string tint, string ground)
+    {
+        int Byte(string hex, int at) => int.Parse(hex.AsSpan(at, 2), NumberStyles.HexNumber);
+        var alpha = Byte(tint, 1) / 255.0;
+        int Channel(int i) => (int)Math.Round(Byte(tint, 3 + 2 * i) * alpha + Byte(ground, 1 + 2 * i) * (1 - alpha));
+        return $"#{Channel(0):X2}{Channel(1):X2}{Channel(2):X2}";
+    }
 
     private static double Contrast(string a, string b)
     {

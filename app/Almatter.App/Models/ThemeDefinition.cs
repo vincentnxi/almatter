@@ -91,6 +91,12 @@ public sealed record ThemeDefinition
     /// </summary>
     public SidebarColors? Sidebar { get; init; }
 
+    /// <summary>
+    /// What a theme drawn in relief needs on top of its palette (Cadran).
+    /// Null for every other theme, which then only changes colours.
+    /// </summary>
+    public ReliefColors? Relief { get; init; }
+
     public static readonly ThemeDefinition Light = new()
     {
         Name = "Clair",
@@ -437,6 +443,153 @@ public sealed record ThemeDefinition
     };
 
     /// <summary>
+    /// Cadran, light: an anthracite sidebar that casts its shadow on a light
+    /// grey conversation, with Graphite's brick red. The one theme that also
+    /// changes shapes (<see cref="Relief"/>): the sidebar's rows are keys, the
+    /// composer is a hollow. Used in light mode (<see cref="CadranDark"/> in
+    /// dark mode); it follows the contrast setting. Every text colour is at
+    /// 4,5:1 or more where it is drawn, with and without reduced contrast
+    /// (NamedThemeTests.CadranTextIsReadable).
+    /// </summary>
+    public static readonly ThemeDefinition Cadran = new()
+    {
+        Name = "Cadran",
+        IsDark = false,
+        BgApp = "#E3E4E1",
+        BgPanel = "#DBDCD9",
+        BgRail = "#D7D8D5",
+        BgHover = "#DADBD8",
+        Divider = "#CFD0CD",
+        DividerStrong = "#B9BBB7",
+        TextPrimary = "#1D1F21",
+        TextSecondary = "#4F5256",
+        TextTertiary = "#54575B",
+        CardBg = "#F4F5F2",
+        AccentHex = "#BC3F3A",
+        OnAccentHex = "#FFFFFF",
+        AccentDeepHex = "#9C322E",
+        DangerHex = "#9E2B26",
+        DangerSoftHex = Mix("#E3E4E1", "#9E2B26", 0.08),
+        DangerBorderHex = Mix("#E3E4E1", "#9E2B26", 0.24),
+        ScrimHex = "#B3E3E4E1",
+        PopoverShadow = Light.PopoverShadow,
+        CardShadow = Light.CardShadow,
+        PresenceOnlineHex = "#2DA44E",
+        PresenceAwayHex = "#D9A521",
+        PresenceDndHex = "#9E2B26",
+        PresenceOfflineHex = "#8A8D94",
+        RowRadius = 3,
+        Sidebar = new SidebarColors
+        {
+            Bg = "#2A2C2F",
+            Rail = "#222427",
+            Hover = "#383B3F",
+            Divider = "#3A3D40",
+            TextPrimary = "#F1F2EF",
+            TextSecondary = "#BCBFC1",
+            TextTertiary = "#A9ACAF",
+            AccentSoft = "#E3E4E1",
+            AccentInk = "#1D1F21",
+        },
+        Relief = new ReliefColors
+        {
+            Header = "#EEEFEC",
+            SidebarCast = "#7A101114",
+            HeaderCast = "#5C101114",
+            Dots = "#38FFFFFF",
+            KeyTop = "#17FFFFFF",
+            KeySide = "#151618",
+            SelectedKeyTop = "#FFFFFF",
+            LampDish = "#61000000",
+            LampLip = "#F2FFFFFF",
+            LampGlow = "#47E03026",
+            WellShade = "#3D000000",
+            WellLine = "#17000000",
+            WellEdge = "#F2FFFFFF",
+            Key = "#F4F5F2",
+            KeyEdge = "#B4B6B2",
+            Latched = "#2F3235",
+            LatchedInk = "#F4F5F2",
+            SendTop = "#3B3F43",
+            SendBottom = "#2B2E31",
+            SendSide = "#0F1011",
+            SendInk = "#F4F5F2",
+            Mention = "#1FBC3F3A",
+        },
+    };
+
+    /// <summary>
+    /// Cadran, dark: the sidebar stays anthracite, a step lighter than the
+    /// conversation, so it still stands above it and casts its shadow.
+    /// </summary>
+    public static readonly ThemeDefinition CadranDark = new()
+    {
+        Name = "Cadran",
+        IsDark = true,
+        BgApp = "#232527",
+        BgPanel = "#2B2D30",
+        BgRail = "#1B1C1E",
+        BgHover = "#2B2D2F",
+        Divider = "#34373A",
+        DividerStrong = "#484C50",
+        TextPrimary = "#ECEDED",
+        TextSecondary = "#B0B3B6",
+        TextTertiary = "#A0A3A7",
+        CardBg = "#2D3033",
+        AccentHex = "#BC3F3A",
+        OnAccentHex = "#FFFFFF",
+        AccentDeepHex = "#E58A84",
+        DangerHex = "#F0665C",
+        DangerSoftHex = Mix("#232527", "#F0665C", 0.12),
+        DangerBorderHex = Mix("#232527", "#F0665C", 0.32),
+        ScrimHex = "#B3232527",
+        PopoverShadow = Dark.PopoverShadow,
+        CardShadow = Dark.CardShadow,
+        PresenceOnlineHex = "#3FB950",
+        PresenceAwayHex = "#D9A521",
+        PresenceDndHex = "#F0665C",
+        PresenceOfflineHex = "#7C8086",
+        RowRadius = 3,
+        Sidebar = new SidebarColors
+        {
+            Bg = "#35383C",
+            Rail = "#2A2C2F",
+            Hover = "#43474B",
+            Divider = "#45494D",
+            TextPrimary = "#F2F3F1",
+            TextSecondary = "#C3C6C8",
+            TextTertiary = "#BEC1C4",
+            AccentSoft = "#666B70",
+            AccentInk = "#FFFFFF",
+        },
+        Relief = new ReliefColors
+        {
+            Header = "#2B2D30",
+            SidebarCast = "#99000000",
+            HeaderCast = "#75000000",
+            Dots = "#2EFFFFFF",
+            KeyTop = "#1CFFFFFF",
+            KeySide = "#1F2123",
+            SelectedKeyTop = "#38FFFFFF",
+            LampDish = "#94000000",
+            LampLip = "#3DFFFFFF",
+            LampGlow = "#40FF5A4D",
+            WellShade = "#80000000",
+            WellLine = "#40000000",
+            WellEdge = "#17FFFFFF",
+            Key = "#35383C",
+            KeyEdge = "#141516",
+            Latched = "#666B70",
+            LatchedInk = "#FFFFFF",
+            SendTop = "#70757A",
+            SendBottom = "#5D6267",
+            SendSide = "#101112",
+            SendInk = "#FFFFFF",
+            Mention = "#24BC3F3A",
+        },
+    };
+
+    /// <summary>
     /// Resolves the user's preferences to an actual palette. System defers
     /// to whatever Windows currently reports. The accent is laid over the
     /// palette last: only its hue is the user's choice, the shade comes from
@@ -477,6 +630,13 @@ public sealed record ThemeDefinition
         {
             var sapin = dark ? SapinDark : Sapin;
             return reducedContrast ? sapin.Softened() : sapin;
+        }
+
+        // Cadran too, with Graphite's red and its relief.
+        if (named == AppNamedTheme.Cadran)
+        {
+            var cadran = dark ? CadranDark : Cadran;
+            return reducedContrast ? cadran.Softened() : cadran;
         }
 
         // Salon follows the mode and the softening like Almatter's own
@@ -627,6 +787,7 @@ public sealed record ThemeDefinition
         GroundTopHex = GroundTopHex is null ? null : TowardMidGrey(GroundTopHex),
         GroundBottomHex = GroundBottomHex is null ? null : TowardMidGrey(GroundBottomHex),
         AccentDeepHex = AccentDeepHex,
+        Relief = Relief,
         Sidebar = Sidebar is { } s ? s with
         {
             Bg = TowardMidGrey(s.Bg),

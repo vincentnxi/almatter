@@ -940,6 +940,11 @@ public partial class MainViewModel : ViewModelBase
             Choice = AppFontChoice.Lato,
             Preview = AppFonts.Preview(AppFontChoice.Lato),
         },
+        new()
+        {
+            Choice = AppFontChoice.Plex,
+            Preview = AppFonts.Preview(AppFontChoice.Plex),
+        },
     ];
 
     public ObservableCollection<EmojiStyleOption> EmojiStyleOptions { get; } =
@@ -1032,6 +1037,7 @@ public partial class MainViewModel : ViewModelBase
 
     private static readonly AppNamedTheme[] ThemeMenuOrder =
     [
+        AppNamedTheme.Cadran,
         AppNamedTheme.Aube,
         AppNamedTheme.Crepuscule,
         AppNamedTheme.Salon,
@@ -1079,11 +1085,14 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Sapin is the theme: like Graphite, it follows the mode and the contrast, with its copper.</summary>
     public bool IsSapinThemeActive => Settings.NamedTheme == AppNamedTheme.Sapin;
 
+    /// <summary>Cadran is the theme: like Graphite, it follows the mode and the contrast, with the same red.</summary>
+    public bool IsCadranThemeActive => Settings.NamedTheme == AppNamedTheme.Cadran;
+
     /// <summary>The light/dark choice, inside the block above. Every theme that shows the contrast setting uses this one too.</summary>
     public bool ShowMode => ShowModeAndContrast;
 
     /// <summary>The usual accent swatches: only under Almatter's own palette.</summary>
-    public bool ShowAccentOptions => !IsNamedThemeActive && !IsSalonThemeActive && !IsGraphiteThemeActive && !IsSapinThemeActive;
+    public bool ShowAccentOptions => !IsNamedThemeActive && !IsSalonThemeActive && !IsGraphiteThemeActive && !IsSapinThemeActive && !IsCadranThemeActive;
 
     /// <summary>
     /// The composers' rows of files waiting to be sent, dropped while empty:
@@ -1103,6 +1112,7 @@ public partial class MainViewModel : ViewModelBase
         : IsSalonThemeActive ? Loc.S.ThemeHintSalon
         : IsGraphiteThemeActive ? Loc.S.ThemeHintGraphite
         : IsSapinThemeActive ? Loc.S.ThemeHintSapin
+        : IsCadranThemeActive ? Loc.S.ThemeHintCadran
         : Loc.S.ThemeHintNone;
 
     /// <summary>
@@ -6018,7 +6028,7 @@ public partial class MainViewModel : ViewModelBase
         }
         Settings.RefreshColors();
 
-        // The "Almatter", "Salon", "Graphite" and "Sapin" rows preview their palette as
+        // The "Almatter", "Salon", "Graphite", "Sapin" and "Cadran" rows preview their palette as
         // the user's settings make it, whichever theme is in force right now.
         var almatterPalette = ThemeDefinition.Resolve(Settings.ThemeMode, SystemTheme.PrefersDark, Settings.ReducedContrast, Settings.Accent);
         var salonPalette = ThemeDefinition.Resolve(Settings.ThemeMode, SystemTheme.PrefersDark, Settings.ReducedContrast,
@@ -6027,7 +6037,9 @@ public partial class MainViewModel : ViewModelBase
             named: AppNamedTheme.Graphite);
         var sapinPalette = ThemeDefinition.Resolve(Settings.ThemeMode, SystemTheme.PrefersDark, Settings.ReducedContrast,
             named: AppNamedTheme.Sapin);
-        var selectedTheme = IsNamedThemeActive || IsSalonThemeActive || IsGraphiteThemeActive || IsSapinThemeActive
+        var cadranPalette = ThemeDefinition.Resolve(Settings.ThemeMode, SystemTheme.PrefersDark, Settings.ReducedContrast,
+            named: AppNamedTheme.Cadran);
+        var selectedTheme = IsNamedThemeActive || IsSalonThemeActive || IsGraphiteThemeActive || IsSapinThemeActive || IsCadranThemeActive
             ? Settings.NamedTheme : AppNamedTheme.None;
         foreach (var option in NamedThemeOptions)
         {
@@ -6037,6 +6049,7 @@ public partial class MainViewModel : ViewModelBase
                 AppNamedTheme.Salon => salonPalette,
                 AppNamedTheme.Graphite => graphitePalette,
                 AppNamedTheme.Sapin => sapinPalette,
+                AppNamedTheme.Cadran => cadranPalette,
                 _ => almatterPalette,
             }, autumnAccent);
         }
@@ -6045,6 +6058,7 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsSalonThemeActive));
         OnPropertyChanged(nameof(IsGraphiteThemeActive));
         OnPropertyChanged(nameof(IsSapinThemeActive));
+        OnPropertyChanged(nameof(IsCadranThemeActive));
         OnPropertyChanged(nameof(ShowModeAndContrast));
         OnPropertyChanged(nameof(ShowMode));
         OnPropertyChanged(nameof(ShowAccentOptions));
